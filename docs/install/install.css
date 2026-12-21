@@ -1,0 +1,32 @@
+body.installer{max-width:566px;padding-top:12px}
+.installer header{gap:10px}
+.installer header img,.mark{image-rendering:pixelated}
+.installer #return{display:grid;place-items:center;width:44px;height:44px;color:var(--ink)}
+.installer main{display:block;margin:clamp(28px,6vh,62px) auto 36px}
+.mark{display:block;margin-bottom:24px;border-radius:16px}
+.installer h1{font:var(--display);letter-spacing:-.035em;margin:6px 0 12px}
+.installer #help,#change,details p{line-height:1.52}
+.primary{margin:26px 0 14px;background:var(--accent);color:var(--night);border-radius:28px;font:var(--title);padding:0 24px;min-height:50px;width:100%}
+.installer .link{margin:0 auto 12px}
+.installer .caption{margin:0}
+#caution{margin:16px 0 30px}
+#message:not(:empty){color:var(--accent);margin:12px 0;overflow-wrap:anywhere}
+.installer details{border-top:1px solid var(--rim);padding:4px 0}
+.installer summary{cursor:pointer;padding:14px 0;font:var(--title)}
+.installer details p{font:var(--sub);color:var(--fog);margin:0 0 14px}
+.installer pre{font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
+.installer dl{margin:20px 0}
+.installer dl>div{display:flex;gap:16px;padding:12px 0;border-bottom:1px solid var(--rim)}
+.installer dt{color:var(--fog);flex:none}
+.installer dd{flex:1;margin:0;text-align:right;font:var(--title);overflow-wrap:anywhere}
+#confirmLocation{display:flex;gap:10px;align-items:center;margin:12px 0 -12px;min-height:44px;cursor:pointer}
+#cardRoot{flex:none;width:20px;height:20px;accent-color:var(--accent);margin:0}
+#nextSteps{display:grid;gap:14px;line-height:1.52;margin:14px 0 30px}
+.manual{margin:28px 0 18px;border-top:1px solid var(--rim);padding-top:24px}
+.manual h2{font:var(--section)}
+.manual p{color:var(--fog);margin:10px 0;line-height:1.5;overflow-wrap:anywhere}
+.manual code{font-size:.9em;color:var(--ink)}
+.manual div{display:flex;align-items:center;flex-wrap:wrap;gap:0 24px}
+.manual a{display:inline-flex;align-items:center;min-height:44px;color:var(--accent);text-decoration:none;font:var(--title)}
+.manual a:hover{text-decoration:underline}
+#notices{scroll-margin-top:85px}

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#0c0e14">
+  <title>Install SongFrog</title>
+  <link rel="icon" href="../frog.png">
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="install.css">
+  <script defer src="install.js"></script>
+</head>
+<body class="installer">
+  <div id="haze" aria-hidden="true"></div>
+  <header>
+    <a id="return" href="../" aria-label="Back"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></a>
+    <img src="../songfrog.png" alt="SongFrog" width="152" height="26">
+  </header>
+  <main>
+    <img class="mark" src="../frog.png" alt="" width="72" height="72">
+    <p class="caption">HiBy R3 II 2025 · CompásOS 1.6.5</p>
+    <h1 id="step" aria-live="polite">Install SongFrog</h1>
+    <p id="help">Connect your HiBy in USB storage mode or use a card reader. Select the microSD card without opening any folders. You’ll check the card name before you install.</p>
+    <div id="review" hidden>
+      <dl>
+        <div><dt>Selected location</dt><dd id="card" dir="auto"></dd></div>
+        <div><dt>App folder</dt><dd>.apps/songfrog</dd></div>
+        <div><dt>Music</dt><dd id="scope"></dd></div>
+      </dl>
+      <p id="change"></p>
+      <label id="confirmLocation" hidden>
+        <input type="checkbox" id="cardRoot" aria-describedby="card">
+        I selected the microSD card itself.
+      </label>
+    </div>
+    <div id="nextSteps" hidden>
+      <p>Turn on your HiBy if it’s off. Pair it with your iPhone over Bluetooth. On your iPhone, turn on cellular data and Personal Hotspot.</p>
+      <p>On your HiBy, open “More” → “External apps” → “SongFrog”. Tap “Run” if prompted. Choose your iPhone and tap “Connect”.</p>
+      <p>Use the Camera app on your iPhone to scan the QR code on your HiBy. Open the link in Safari.</p>
+      <p class="caption">If SongFrog is missing from “External apps”, run the installer again and choose the microSD card itself.</p>
+    </div>
+    <button class="primary" id="action">Choose microSD card</button>
+    <button class="link" id="cancel" hidden>Cancel</button>
+    <p id="message" role="status"></p>
+    <p class="caption" id="caution">SongFrog requires External apps in CompásOS. It leaves your music and firmware in place. Back up irreplaceable files first.</p>
+    <section class="manual" id="manual">
+      <h2>Install manually</h2>
+      <p>Download the ZIP on a computer. For a new installation, copy the extracted <code>songfrog</code> folder into <code>.apps</code> at the top level of the card. Copy <code>library-mode.txt</code> into <code>.apps/songfrog</code> to use your whole collection.</p>
+      <div><a href="https://github.com/FicusFicusov/songfrog-hiby/releases/latest/download/SongFrog-CompasOS-R3II-2025.zip">Download ZIP</a>
+      <a href="https://github.com/FicusFicusov/songfrog-hiby/blob/main/compas/TEST.md">Installation guide</a></div>
+    </section>
+    <details><summary>What gets installed?</summary>
+      <p>The package includes the app, two audio helpers, an icon, the app description and a library setting. You’ll review the destination before writing. An external app has full access to the player.</p>
+      <p>SongFrog scans visible music on this card when you launch it. Your connected iPhone can read that music. Keep the QR code private.</p>
+      <p>The player stores likes, listening statistics and album dates in its app data folder. No music goes to this site.</p>
+    </details>
+    <details><summary>How do I update over Wi-Fi?</summary>
+      <p>With SongFrog 0.2.17 or later, connect to Wi-Fi in CompásOS. Open SongFrog, tap <b>Updates</b> before connecting a phone and choose <b>Install update</b> if available. Earlier versions need the computer installer once.</p>
+    </details>
+    <details id="notices"><summary>Open source notices</summary>
+      <p>This software is based in part on the work of the Independent JPEG Group.</p>
+      <div id="licenses"></div>
+    </details>
+  </main>
+</body>
+</html>

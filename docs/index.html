@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en" data-starting>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0c0e14">
+  <meta name="referrer" content="no-referrer">
+  <title>SongFrog</title>
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="SongFrog">
+  <link rel="apple-touch-icon" href="app-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="frog.png">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="catalog.js"></script>
+  <script defer src="pond.js"></script>
+  <script defer src="player.js"></script>
+</head>
+<body class="front">
+  <svg width="0" height="0" aria-hidden="true" style="position:absolute;overflow:hidden">
+    <defs>
+      <symbol id="heart" viewBox="0 0 24 24"><path d="M12 21S2 14.7 2 8.6C2 3.2 8.9 1 12 6c3.1-5 10-2.8 10 2.6C22 14.7 12 21 12 21Z"/></symbol>
+      <symbol id="glass" viewBox="0 0 24 24"><circle cx="10.3" cy="10.3" r="7.2"/><path d="m16 16 5.3 5.3"/></symbol>
+      <symbol id="back" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+      <symbol id="triangle" viewBox="0 0 24 24"><path d="M6 4c0-1.3 1.2-2 2.4-1.25l12 7.91c1 .66 1 2.02 0 2.68l-12 7.91C7.2 22 6 21.3 6 20Z"/></symbol>
+      <symbol id="bars" viewBox="0 0 24 24"><rect x="5" y="3" width="5" height="18" rx="1.3"/><rect x="14" y="3" width="5" height="18" rx="1.3"/></symbol>
+      <symbol id="skip" viewBox="0 0 24 24"><path d="M3 5c0-1.5 1-2 2.25-1.2L17 11.4V4h3.5v16H17v-7.4L5.25 20.2C4 21 3 20.5 3 19Z"/></symbol>
+      <symbol id="shuffle" viewBox="0 0 24 24"><path d="M3 6h1.5c7 0 7 12 14.6 12H21m-3-3 3 3-3 3M3 18h1.5c2.5 0 4-1.6 5.4-3.7m4.2-5C15.6 7.2 17 6 19.1 6H21m-3-3 3 3-3 3"/></symbol>
+    </defs>
+  </svg>
+  <div id="haze" aria-hidden="true"></div>
+  <section id="startup" class="opening" role="status">
+    <img src="frog.png" width="64" height="64" alt="">
+    <p>Opening your library…</p>
+    <noscript>Turn on JavaScript to play music.</noscript>
+    <a href="">Try again</a>
+  </section>
+  <header>
+    <button id="return" aria-label="Back" hidden><svg><use href="#back"/></svg></button>
+    <h1><img src="songfrog.png" width="152" height="26" alt="SongFrog"></h1>
+    <span id="viewName" hidden></span>
+    <span id="source"></span>
+    <button id="saved" aria-label="Liked songs" aria-expanded="false"><svg><use href="#heart"/></svg></button>
+    <button id="find" aria-label="Search" aria-expanded="false"><svg><use href="#glass"/></svg></button>
+  </header>
+  <main>
+    <section id="home" aria-label="Albums">
+      <div id="catalogBar">
+        <button id="allAlbums" class="link">All albums<svg aria-hidden="true"><use href="#back"/></svg></button>
+        <p id="albumPosition">Album <span id="ordinal"></span> of <span id="albumCount"></span></p>
+      </div>
+      <div id="flow" aria-describedby="albumPosition" role="region" aria-roledescription="carousel" aria-label="Album covers" tabindex="0"></div>
+      <div id="focusAlbum" aria-live="polite" aria-atomic="true">
+        <h2 id="albumTitle"></h2><p id="albumArtist"></p>
+        <p id="facts" hidden></p>
+      </div>
+      <div id="profile" hidden>
+        <div id="portrait"></div>
+        <h2 id="performer"></h2>
+        <p id="artistFacts" class="caption"></p>
+      </div>
+      <div id="actions">
+        <button id="albumPlay" class="solid"><svg><use href="#triangle"/></svg><span id="playLabel">Play album</span></button>
+        <button id="mix" aria-label="Shuffle album"><svg><use href="#shuffle"/></svg></button>
+      </div>
+      <button id="findCover" class="link" hidden>Find cover</button>
+    </section>
+    <section id="feed" aria-label="From your library"></section>
+    <section hidden id="shelf" aria-label="Song list">
+      <div id="likeFilters" class="segments" role="group" aria-label="Filter liked songs" hidden>
+        <button aria-pressed="true">All</button>
+        <button aria-pressed="false">HiByOS</button>
+        <button aria-pressed="false">CompásOS</button>
+      </div>
+      <div id="albumTools" hidden>
+        <div id="albumFilters" class="segments" role="group" aria-label="Filter albums">
+          <button aria-pressed="true">All</button>
+          <button aria-pressed="false">Liked</button>
+          <button aria-pressed="false">Unplayed</button>
+        </div>
+        <div class="albumOrder">
+          <span id="resultCount" role="status"></span>
+          <label class="sortMenu">
+            <span id="orderLabel"></span><svg aria-hidden="true"><use href="#back"/></svg>
+            <select id="albumOrder" aria-label="Sort albums by">
+              <option value="artist">Artist</option>
+              <option value="title">Album title</option>
+              <option value="year">Release year</option>
+              <option value="added">Recently added</option>
+            </select>
+          </label>
+        </div>
+      </div>
+      <div class="tools">
+        <h2 id="heading"><span id="label">Tracks</span> <span id="count"></span></h2>
+        <input type="search" id="search" aria-label="Search library" placeholder="Album, artist or song" autocomplete="off" hidden>
+      </div>
+      <div id="songTools" hidden>
+        <div id="songFilters" class="segments" role="group" aria-label="Filter songs">
+          <button aria-pressed="true">All</button>
+          <button aria-pressed="false">Liked</button>
+          <button aria-pressed="false">Unplayed</button>
+        </div>
+        <p id="songPeriod" class="caption" hidden>No plays recorded in the last 3 months</p>
+      </div>
+      <div id="matches" hidden></div>
+      <div id="songs"></div>
+      <button id="more" hidden>Show more</button>
+      <p id="noresults" hidden></p>
+    </section>
+    <section hidden id="deck" aria-label="Music player">
+      <div class="stage">
+      <div id="artwork" class="jacket" hidden></div>
+      <div class="sleeve">
+        <canvas id="pond" width="224" height="128" tabindex="0" role="slider" aria-label="Rotate the frog" aria-valuemin="0" aria-valuemax="359" aria-valuenow="0"></canvas>
+        <button id="turn" aria-label="Turn the frog 45 degrees" title="Drag across the pond to rotate freely. Tap Turn to rotate the frog 45 degrees.">
+          <span aria-hidden="true">Turn</span>
+          <svg viewBox="0 0 32 10" aria-hidden="true" fill="none"><path d="M6 1C-3 5 8 8 16 8S35 5 26 1M12 5L16 8L12 10" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>
+        </button>
+      </div>
+      </div>
+      <div class="modes"><button id="flip" aria-pressed="false"><img src="frog.png" width="22" height="22" alt=""><span>Album cover</span></button><label id="formatChoice"><span id="codec"></span><select id="transport" aria-label="Stream format" hidden><option value="aptx">aptX · 384 kbps</option><option value="aac">AAC · 448 kbps</option></select></label></div>
+      <div class="trackInfo">
+      <div class="now" aria-live="polite">
+        <h2 id="title">Loading music…</h2>
+        <div id="artist"></div>
+      </div>
+      <button id="star" aria-label="Like song"><svg><use href="#heart"/></svg></button></div>
+      <div class="seek">
+        <time id="elapsed">0:00</time>
+        <div class="rail">
+          <div class="line"><i id="download"></i><i id="progress"></i></div>
+          <input id="seek" type="range" min="0" max="100" value="0" step="0.05" aria-label="Playback position" disabled>
+        </div>
+        <time id="length">–:––</time>
+      </div>
+      <div class="keys">
+        <button id="prev" aria-label="Previous track" class="solid" disabled><svg><use href="#skip"/></svg></button>
+        <button id="play" class="solid" aria-label="Play" disabled><svg><use href="#triangle"/></svg></button>
+        <button id="next" aria-label="Next track" class="solid" disabled><svg><use href="#skip"/></svg></button>
+      </div>
+      <button id="queue" class="link">Play queue</button>
+      <audio id="sound" preload="none" playsinline></audio>
+    </section>
+    
+  </main>
+  <aside id="mini" hidden>
+    <button id="expand" aria-label="Open now playing"><span id="smallArt" class="jacket"></span><span><strong id="shortTitle"></strong><span id="shortArtist"></span></span></button>
+    <button id="quickLike" aria-label="Like song"><svg><use href="#heart"/></svg></button>
+    <button id="quickPlay" class="solid" aria-label="Play"><svg><use href="#triangle"/></svg></button>
+    <button id="quickNext" class="solid" aria-label="Next track"><svg><use href="#skip"/></svg></button>
+    <i id="played"></i>
+  </aside>
+  <dialog id="coverPicker" aria-labelledby="coverName">
+    <div class="pickerTop"><h2 id="coverName" tabindex="-1" autofocus>Choose a cover</h2><button id="closePicker" aria-label="Close">×</button></div>
+    <p id="coverAlbum"></p>
+    <div id="options" role="group" aria-label="Album covers" hidden></div>
+    <p id="coverNote" role="status"></p>
+    <button id="online" class="link" hidden>Search online</button>
+    <button id="pickPhoto" class="link">Choose a photo</button>
+    <input type="file" id="photo" hidden accept="image/*">
+    <button id="saveCover" hidden>Save to HiBy</button>
+  </dialog>
+  <div id="feedback">
+    <div id="artOffer" hidden><button id="openPicker">Find cover</button><button id="skipCover" aria-label="Dismiss cover suggestion">×</button></div>
+    <p id="toast" role="status" hidden></p>
+    <p id="status" role="status"></p>
+  </div>
+</body>
+</html>

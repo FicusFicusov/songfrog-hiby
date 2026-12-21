@@ -1,0 +1,13 @@
+{
+  "name": "SongFrog",
+  "short_name": "SongFrog",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0c0e14",
+  "theme_color": "#0c0e14",
+  "icons": [
+    {"src": "app-icon.png", "type": "image/png", "sizes": "512x512"}
+  ]
+}

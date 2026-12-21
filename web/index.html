@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0c0e14">
+  <meta name="referrer" content="no-referrer">
+  <title>SongFrog · Your own free streaming service</title>
+  <meta name="description" content="Stream the music on your HiBy R3 II 2025 to your iPhone over Bluetooth. Try SongFrog in your browser or install it on CompásOS.">
+  <link rel="canonical" href="https://ficusficusov.github.io/songfrog-hiby/">
+  <meta property="og:title" content="SongFrog · Your own free streaming service">
+  <meta property="og:description" content="Turn your HiBy into a music server. Listen on your iPhone.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://ficusficusov.github.io/songfrog-hiby/">
+  <meta property="og:image" content="https://ficusficusov.github.io/songfrog-hiby/share.png">
+  <meta property="og:image:alt" content="The SongFrog pixel frog at sunset, holding a record.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="frog.png">
+  <link rel="apple-touch-icon" href="app-icon.png">
+  <link rel="preload" href="inter-tight.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="home.css">
+  <script defer src="catalog.js"></script>
+  <script defer src="pond.js"></script>
+  <script defer src="home.js"></script>
+</head>
+<body>
+  <svg aria-hidden="true" width="0" height="0" class="symbols"><defs>
+    <!-- player symbols -->
+    <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></symbol>
+  </defs></svg>
+  <header class="wide">
+    <a class="brand" href="./" aria-label="SongFrog home"><img src="songfrog.png" width="152" height="26" alt="SongFrog"></a>
+    <nav aria-label="Main">
+      <a class="how" href="#connect">How to connect</a>
+      <a href="#help">Help</a>
+      <a href="https://github.com/FicusFicusov/songfrog-hiby">GitHub<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 19 14-14M7 5h12v12"/></svg></a>
+    </nav>
+  </header>
+  <main>
+    <section class="hero wide" aria-labelledby="lead">
+      <div class="words">
+        <h1 id="lead">Your own <em>free</em><br>streaming service.</h1>
+        <p>SongFrog turns your HiBy into a music server. Stream your collection straight to your iPhone over Bluetooth.</p>
+        <div class="actions">
+          <a class="pill" href="demo/"><svg class="fill" aria-hidden="true"><use href="#triangle"/></svg>Try the demo</a>
+          <a class="pill secondary" href="install/"><svg aria-hidden="true"><use href="#download"/></svg>Install on HiBy</a>
+        </div>
+        <a class="device" href="#connect">HiBy R3 II 2025 · CompásOS · Desktop install</a>
+      </div>
+      <div class="showcase" aria-label="Sample player" role="region">
+        <div class="scenery">
+          <canvas id="pond" width="224" height="128" role="slider" aria-label="Turn the frog" aria-valuemin="0" aria-valuemax="359" aria-valuenow="0" tabindex="0"></canvas>
+        </div>
+        <audio id="audio" preload="none"></audio>
+        <div class="floatAnchor">
+          <div class="transport" hidden>
+            <img id="small" width="48" height="48" alt="">
+            <div class="credit" aria-live="polite"><strong id="title">Waterline</strong><span id="by">Short Waves</span></div>
+            <div class="keys">
+              <button id="prev" aria-label="Previous song"><svg><use href="#skip"/></svg></button>
+              <button id="play" aria-label="Play"><svg><use href="#triangle"/></svg></button>
+              <button id="next" aria-label="Next song"><svg><use href="#skip"/></svg></button>
+            </div>
+            <input id="seek" aria-label="Seek" type="range" min="0" max="1000" value="0">
+          </div>
+        </div>
+        <p id="feedback" role="status"></p>
+      </div>
+    </section>
+    <section class="wide mix" aria-labelledby="today" hidden>
+      <div class="section-head">
+        <div><h2 id="today">Today’s mix</h2><p>Each song comes from a different demo album.</p></div>
+        <a class="link" href="demo/?view=albums">All albums<svg aria-hidden="true"><use href="#back"/></svg></a>
+      </div>
+      <div id="records" aria-label="Sample songs" role="group"></div>
+    </section>
+    <section id="connect" class="wide split">
+      <div class="steps">
+        <h2>How to connect</h2>
+        <p class="intro">We tested streaming from a HiBy R3 II 2025 running CompásOS 1.6.5 to an iPhone.</p>
+        <ol>
+          <li><h3><a class="link" href="install/">Install on HiBy<svg aria-hidden="true"><use href="#back"/></svg></a></h3>
+            <p>Open the installer in Chrome or Edge on a computer. Choose your microSD card. Check the card name, then click <b>Install SongFrog</b>.</p></li>
+          <li><h3>Pair over Bluetooth</h3>
+            <p>Pair your HiBy with your iPhone. Turn on cellular data and Personal Hotspot on your iPhone. Keep your headphones connected to your phone.</p></li>
+          <li><h3>Open SongFrog</h3>
+            <p>On your HiBy, go to <b>More → External apps → SongFrog</b>. Tap <b>Run</b> if prompted. Choose your iPhone and tap <b>Connect</b>. Scan the QR code with your iPhone and open the link in Safari.</p></li>
+        </ol>
+      </div>
+      <figure><div class="unit"><img loading="lazy" src="connect.png" width="320" height="480" alt="SongFrog on HiBy with iPhone selected and the Connect button below it."></div></figure>
+    </section>
+    <section id="help" class="wide split">
+      <div><h2>Help</h2><a class="link guide" href="https://github.com/FicusFicusov/songfrog-hiby/blob/main/compas/TEST.md">Installation guide<svg aria-hidden="true"><use href="#back"/></svg></a></div>
+      <div class="questions">
+        <details><summary>Is SongFrog free?</summary><p>Yes. SongFrog is free and requires no subscription. You supply the music. Your cellular plan must support <a href="https://support.apple.com/en-us/guide/iphone/iph45447ca6/ios">Personal Hotspot</a>. Carrier charges may apply.</p></details>
+        <details><summary>Where does my music go?</summary><p>Your HiBy streams music directly to your nearby iPhone. Your files stay on the microSD card. No cloud uploads are required. The public demo plays sample tracks only. Keep the QR code on your player private.</p></details>
+        <details><summary>How does SongFrog pick music for me?</summary><p>Today’s mix includes up to eight songs from different albums, lasting up to 20 minutes. SongFrog suggests albums based on what you like and play. <b>Your top artists</b> shows who you’ve listened to the longest over the last three months.</p></details>
+        <details><summary>Can I use Android?</summary><p>We’ve tested streaming on iPhone. Android phones with <a href="https://support.google.com/android/answer/9059108?hl=en">Bluetooth tethering</a> may work, but we haven’t tested them.</p></details>
+        <details><summary>Can I use the original HiBy firmware?</summary><p>No. SongFrog requires <b>External apps</b> in CompásOS. If you have stock HiByOS, read the <a href="https://compasplayer.org/guide.html">Compás installation guide</a> before changing firmware. Back up the card and check your model first.</p></details>
+        <details><summary>How do I update SongFrog?</summary><p>If you’re running SongFrog 0.2.17 or later, connect your HiBy to Wi-Fi in CompásOS. Open SongFrog and tap <b>Updates</b> before connecting your phone. If a new version is available, tap <b>Install update</b>. Reopen SongFrog and tap <b>Run</b>.</p><p>For older versions, use the <a href="install/">installer</a> on your computer once.</p></details>
+      </div>
+    </section>
+  </main>
+  <footer class="wide">
+    <span><img src="frog.png" alt="" width="32" height="32"> SongFrog by <a href="https://github.com/FicusFicusov">FicusFicusov</a></span>
+    <a href="https://github.com/FicusFicusov/songfrog-hiby/releases/tag/v0.2.17">v0.2.17</a>
+    <a href="https://github.com/FicusFicusov/songfrog-hiby">Source</a>
+    <a href="install/#notices">Licenses</a>
+  </footer>
+</body>
+</html>

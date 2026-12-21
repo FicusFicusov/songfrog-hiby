@@ -1,0 +1,5 @@
+Complete, unmodified FDK AAC 2.0.3 source code (free download)
+https://codeload.github.com/mstorsjo/fdk-aac/tar.gz/refs/tags/v2.0.3
+SHA-256  e25671cd96b10bad896aa42ab91a695a9e573395262baed4e4a2ff178d6a3a78
+
+Build instructions are in codec/build.sh. SongFrog links the static encoder for AAC-LC playback.
