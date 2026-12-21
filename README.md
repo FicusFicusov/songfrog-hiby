@@ -1,27 +1,31 @@
 # SongFrog
 
-**Your own free streaming service.** Turn your HiBy into a music server and listen on your iPhone.
+**Your own free streaming service.** Keep your AirPods connected to your iPhone. Stream your music from your HiBy to your phone over Bluetooth.
 
-[Try the demo](https://ficusficusov.github.io/songfrog-hiby/demo/) · [Install on HiBy](https://ficusficusov.github.io/songfrog-hiby/install/) · [How to connect](https://ficusficusov.github.io/songfrog-hiby/#connect) · [Latest release](https://github.com/FicusFicusov/songfrog-hiby/releases/latest)
+[Install on HiBy](https://ficusficusov.github.io/songfrog-hiby/install/) · [Try in browser](https://ficusficusov.github.io/songfrog-hiby/demo/) · [How to connect](https://ficusficusov.github.io/songfrog-hiby/#connect) · [Latest release](https://github.com/FicusFicusov/songfrog-hiby/releases/latest)
 
-Flip through album covers, pick a record and press **Play album**. Your headphones stay connected to your phone. Your files stay on the microSD card.
+[Explore your library](https://ficusficusov.github.io/songfrog-hiby/#explore) with album covers, daily mixes, artist pages and liked songs. Your files stay on the microSD card.
 
-SongFrog runs on a **HiBy R3 II 2025 with CompásOS 1.6.5**. The player hosts the app and sends music to Safari over Bluetooth. You can keep using cellular data on your phone. The device build is experimental.
+SongFrog runs on a **HiBy R3 II 2025 with CompásOS 1.6.5**. The player acts as your music server. Safari on your iPhone plays the music through your AirPods or other headphones. You can keep using cellular data on your phone. The device build is experimental.
 
 <img src="preview.png" width="740" alt="Seven album covers with Waterline in the center. On the listening screen, a pixel frog holds a spinning record with the album artwork.">
 
 ## Listen today
 
-**Try the demo** by opening [docs/index.html](docs/index.html) in a browser after downloading the project. Seven albums and nine short tracks are included. Drag the record sleeves to browse. Tap the center cover to see the songs. Open the mini player to watch the frog spin with the record. Drag to hold a view, or tap **Album cover** to see the full artwork. Pause or enable Reduce Motion to stop the spin.
-
 **Use your music** with the [installation guide](compas/TEST.md). The desktop installer writes the app to its own folder on a microSD card. It keeps existing songs, folder selections and likes in place. The player must already have **More → External apps**. No firmware image is included.
 
-1. Connect your headphones to your iPhone. Pair the HiBy with the phone and enable [Personal Hotspot](https://support.apple.com/en-us/guide/iphone/iph45447ca6/ios) over Bluetooth. Your carrier must support tethering.
+1. Connect your AirPods or other headphones to your iPhone. Pair the HiBy with the phone and enable [Personal Hotspot](https://support.apple.com/en-us/guide/iphone/iph45447ca6/ios) over Bluetooth. Your carrier must support tethering.
 2. Open **More → External apps → SongFrog** on the HiBy. Tap **Run** if prompted. Tap your iPhone’s name, check the coral checkmark and tap **Connect**. Scan the code with Camera.
 3. Once the albums appear in Safari, choose **Share → Add to Home Screen**. Enable **Open as Web App** if shown. [Apple’s guide](https://support.apple.com/guide/iphone/open-as-web-app-iphea86e5236/ios) shows where to find the option.
 4. Next time, connect SongFrog on the HiBy first. Then open the frog icon on the iPhone. If the icon cannot reach the player, scan the current code. The player must stay on and connected.
 
 While connecting, tap **Cancel** to return to the phones. If the connection fails, tap **Try again** for the same phone or **‹ Phones** to choose another. The track keys also select a phone. Press Play/Pause briefly to connect or retry.
+
+**[Try in browser](https://ficusficusov.github.io/songfrog-hiby/demo/)**
+
+You can play nine tracks across seven sample albums without a HiBy. If you’ve downloaded the project, open [docs/index.html](docs/index.html) in your browser.
+
+Drag the record sleeves to browse. Tap the center cover to see the songs. Open the mini player to watch the frog spin with the record. Drag to hold a view, or tap **Album cover** to see the full artwork. Pause or enable Reduce Motion to stop the spin.
 
 ## Update over Wi-Fi
 

@@ -6,22 +6,22 @@
   <meta name="theme-color" content="#0c0e14">
   <meta name="referrer" content="no-referrer">
   <title>SongFrog · Your own free streaming service</title>
-  <meta name="description" content="Stream the music on your HiBy R3 II 2025 to your iPhone over Bluetooth. Try SongFrog in your browser or install it on CompásOS.">
+  <meta name="description" content="Keep your AirPods connected to your iPhone. Stream your music from your HiBy to your phone over Bluetooth. Try SongFrog with sample tracks.">
   <link rel="canonical" href="https://ficusficusov.github.io/songfrog-hiby/">
   <meta property="og:title" content="SongFrog · Your own free streaming service">
-  <meta property="og:description" content="Turn your HiBy into a music server. Listen on your iPhone.">
+  <meta property="og:description" content="Keep your AirPods connected to your iPhone. Stream your music from your HiBy to your phone over Bluetooth.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://ficusficusov.github.io/songfrog-hiby/">
   <meta property="og:image" content="https://ficusficusov.github.io/songfrog-hiby/share.png">
-  <meta property="og:image:alt" content="The SongFrog pixel frog at sunset, holding a record.">
+  <meta property="og:image:alt" content="SongFrog, your own free streaming service. Keep your AirPods connected to your iPhone. Stream your music from your HiBy to your phone over Bluetooth.">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="frog.png">
   <link rel="apple-touch-icon" href="app-icon.png">
   <link rel="preload" href="inter-tight.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="home.css">
+  <link rel="stylesheet" href="home.css?v=library">
   <script defer src="catalog.js"></script>
   <script defer src="pond.js"></script>
-  <script defer src="home.js"></script>
+  <script defer src="home.js?v=library"></script>
 </head>
 <body>
   <svg aria-hidden="true" width="0" height="0" class="symbols"><defs>
@@ -31,6 +31,7 @@
   <header class="wide">
     <a class="brand" href="./" aria-label="SongFrog home"><img src="songfrog.png" width="152" height="26" alt="SongFrog"></a>
     <nav aria-label="Main">
+      <a href="#explore">Explore</a>
       <a class="how" href="#connect">How to connect</a>
       <a href="#help">Help</a>
       <a href="https://github.com/FicusFicusov/songfrog-hiby">GitHub<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 19 14-14M7 5h12v12"/></svg></a>
@@ -40,10 +41,10 @@
     <section class="hero wide" aria-labelledby="lead">
       <div class="words">
         <h1 id="lead">Your own <em>free</em><br>streaming service.</h1>
-        <p>SongFrog turns your HiBy into a music server. Stream your collection straight to your iPhone over Bluetooth.</p>
+        <p><span>Keep your AirPods connected to your iPhone.</span> Stream your music from your HiBy to your phone over Bluetooth.</p>
         <div class="actions">
-          <a class="pill" href="demo/"><svg class="fill" aria-hidden="true"><use href="#triangle"/></svg>Try the demo</a>
-          <a class="pill secondary" href="install/"><svg aria-hidden="true"><use href="#download"/></svg>Install on HiBy</a>
+          <a class="pill" href="install/"><svg aria-hidden="true"><use href="#download"/></svg>Install on HiBy</a>
+          <a class="pill secondary" href="demo/"><svg class="fill" aria-hidden="true"><use href="#triangle"/></svg>Try in browser</a>
         </div>
         <a class="device" href="#connect">HiBy R3 II 2025 · CompásOS · Desktop install</a>
       </div>
@@ -67,6 +68,55 @@
         <p id="feedback" role="status"></p>
       </div>
     </section>
+    <section id="explore" class="wide" aria-labelledby="tourTitle">
+      <div class="section-head">
+        <div><h2 id="tourTitle">Explore your library</h2><p>The demo uses music by Short Waves.</p></div>
+        <a class="link" href="demo/">Try in browser<svg aria-hidden="true"><use href="#back"/></svg></a>
+      </div>
+      <div class="segments" role="group" aria-label="Choose a screenshot" hidden></div>
+      <div class="screens">
+        <article id="screen-albums">
+          <a class="shot" href="screens/albums.webp" aria-label="Enlarge screenshot of Albums">
+            <img src="screens/albums.webp" width="756" height="1370" fetchpriority="low" decoding="async" alt="Waterline in the album carousel above the latest additions to the library.">
+          </a>
+          <h3>Albums</h3>
+          <p>Flip through covers, pick a song or play an album from start to finish.</p>
+        </article>
+        <article id="screen-picks">
+          <a class="shot" href="screens/picks.webp" aria-label="Enlarge screenshot of For you">
+            <img src="screens/picks.webp" width="756" height="1370" fetchpriority="low" decoding="async" alt="Albums similar to Above the Rooftops and a song from each album in Today’s mix.">
+          </a>
+          <h3>For you</h3>
+          <p>Try Today’s mix or find albums picked for you based on what you play or like.</p>
+        </article>
+        <article id="screen-artists">
+          <a class="shot" href="screens/artists.webp" aria-label="Enlarge screenshot of Artists">
+            <img src="screens/artists.webp" width="756" height="1370" fetchpriority="low" decoding="async" alt="The Short Waves artist page with your top songs for the last three months.">
+          </a>
+          <h3>Artists</h3>
+          <p>Browse an artist’s albums. See which songs you spent the most time listening to in the last three months.</p>
+        </article>
+        <article id="screen-likes">
+          <a class="shot" href="screens/likes.webp" aria-label="Enlarge screenshot of Liked songs">
+            <img src="screens/likes.webp" width="756" height="1370" fetchpriority="low" decoding="async" alt="A list of songs marked with a heart, with Ferry Lights playing in the mini player.">
+          </a>
+          <h3>Liked songs</h3>
+          <p>Tap the heart beside a song as you listen. Play all your liked songs from one list.</p>
+        </article>
+      </div>
+      <dialog id="preview" aria-labelledby="previewTitle">
+        <div class="preview-head">
+          <h3 id="previewTitle" aria-live="polite"></h3>
+          <button aria-label="Close" autofocus><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button>
+        </div>
+        <img width="756" height="1370" alt="">
+        <div class="preview-controls">
+          <button aria-label="Previous screenshot"><svg aria-hidden="true"><use href="#back"/></svg></button>
+          <a class="link" href="demo/">Try in browser</a>
+          <button aria-label="Next screenshot"><svg aria-hidden="true"><use href="#back"/></svg></button>
+        </div>
+      </dialog>
+    </section>
     <section class="wide mix" aria-labelledby="today" hidden>
       <div class="section-head">
         <div><h2 id="today">Today’s mix</h2><p>Each song comes from a different demo album.</p></div>
@@ -82,7 +132,7 @@
           <li><h3><a class="link" href="install/">Install on HiBy<svg aria-hidden="true"><use href="#back"/></svg></a></h3>
             <p>Open the installer in Chrome or Edge on a computer. Choose your microSD card. Check the card name, then click <b>Install SongFrog</b>.</p></li>
           <li><h3>Pair over Bluetooth</h3>
-            <p>Pair your HiBy with your iPhone. Turn on cellular data and Personal Hotspot on your iPhone. Keep your headphones connected to your phone.</p></li>
+            <p>Pair your HiBy with your iPhone. Keep your AirPods or other headphones connected to the phone. On your iPhone, turn on cellular data and Personal Hotspot.</p></li>
           <li><h3>Open SongFrog</h3>
             <p>On your HiBy, go to <b>More → External apps → SongFrog</b>. Tap <b>Run</b> if prompted. Choose your iPhone and tap <b>Connect</b>. Scan the QR code with your iPhone and open the link in Safari.</p></li>
         </ol>
@@ -93,7 +143,7 @@
       <div><h2>Help</h2><a class="link guide" href="https://github.com/FicusFicusov/songfrog-hiby/blob/main/compas/TEST.md">Installation guide<svg aria-hidden="true"><use href="#back"/></svg></a></div>
       <div class="questions">
         <details><summary>Is SongFrog free?</summary><p>Yes. SongFrog is free and requires no subscription. You supply the music. Your cellular plan must support <a href="https://support.apple.com/en-us/guide/iphone/iph45447ca6/ios">Personal Hotspot</a>. Carrier charges may apply.</p></details>
-        <details><summary>Where does my music go?</summary><p>Your HiBy streams music directly to your nearby iPhone. Your files stay on the microSD card. No cloud uploads are required. The public demo plays sample tracks only. Keep the QR code on your player private.</p></details>
+        <details><summary>Where does my music go?</summary><p>Your files stay on your HiBy’s microSD card. Your HiBy streams music to your nearby iPhone without uploading it to the cloud. Your iPhone plays it through your AirPods or other headphones. The public demo plays sample tracks only. Keep the QR code on your player private.</p></details>
         <details><summary>How does SongFrog pick music for me?</summary><p>Today’s mix includes up to eight songs from different albums, lasting up to 20 minutes. SongFrog suggests albums based on what you like and play. <b>Your top artists</b> shows who you’ve listened to the longest over the last three months.</p></details>
         <details><summary>Can I use Android?</summary><p>We’ve tested streaming on iPhone. Android phones with <a href="https://support.google.com/android/answer/9059108?hl=en">Bluetooth tethering</a> may work, but we haven’t tested them.</p></details>
         <details><summary>Can I use the original HiBy firmware?</summary><p>No. SongFrog requires <b>External apps</b> in CompásOS. If you have stock HiByOS, read the <a href="https://compasplayer.org/guide.html">Compás installation guide</a> before changing firmware. Back up the card and check your model first.</p></details>

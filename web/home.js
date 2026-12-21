@@ -147,3 +147,80 @@
   transport.hidden=false;
   select(tracks[0]);
 })();
+// Keep the same four screenshots and captions in the wide grid and the phone shelf.
+(() => {
+  'use strict';
+  const root=document.getElementById('explore');
+  const shelf=root.querySelector('.screens'), choices=root.querySelector('.segments');
+  const cards=[...shelf.children], titles=cards.map(c=>c.querySelector('h3').textContent);
+  const mobile=matchMedia('(max-width:640px)');
+  const preview=document.getElementById('preview'), picture=preview.querySelector('img');
+  const [close,prev,next]=preview.querySelectorAll('button');
+  let selected=0, viewing=0, startX=null;
+
+  function mark(i){
+    selected=i;
+    [...choices.children].forEach((b,k)=>b.setAttribute('aria-pressed',String(k===i)));
+  }
+  function choose(i){
+    mark(i);
+    if(!mobile.matches)return;
+    const dx=cards[i].getBoundingClientRect().left-shelf.getBoundingClientRect().left;
+    shelf.scrollLeft+=dx;
+  }
+  for(const [i,card] of cards.entries()){
+    const b=document.createElement('button');
+    b.textContent=titles[i];
+    b.setAttribute('aria-controls',card.id);
+    b.onclick=()=>choose(i);
+    choices.append(b);
+    const shot=card.querySelector('.shot');
+    if(!preview.showModal)continue;
+    shot.setAttribute('aria-haspopup','dialog');
+    shot.onclick=e=>{
+      if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+      e.preventDefault();
+      display(i);
+      preview.showModal();
+    };
+  }
+  choices.hidden=false;
+  choose(0);
+  shelf.addEventListener('scroll',()=>{
+    // WebKit can reset scrollLeft for the wide grid before matchMedia updates.
+    if(shelf.scrollWidth<=shelf.clientWidth)return;
+    const left=shelf.getBoundingClientRect().left;
+    const i=cards.findIndex(el=>Math.abs(el.getBoundingClientRect().left-left)<shelf.clientWidth/2);
+    if(i>=0&&i!==selected)mark(i);
+  },{passive:true});
+  mobile.onchange=()=>choose(selected);
+  function display(i){
+    viewing=(i+cards.length)%cards.length;
+    const img=cards[viewing].querySelector('img');
+    picture.src=img.src;picture.alt=img.alt;
+    document.getElementById('previewTitle').textContent=titles[viewing];
+    preview.scrollTop=0;
+  }
+  close.onclick=()=>preview.close();
+  prev.onclick=()=>display(viewing-1);
+  next.onclick=()=>display(viewing+1);
+  preview.onkeydown=e=>{
+    if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+      e.preventDefault();
+      display(viewing+(e.key==='ArrowLeft'?-1:1));
+    }
+  };
+  preview.onclick=e=>{if(e.target===preview)preview.close()};
+  picture.onpointerdown=e=>{if(e.isPrimary){startX=e.clientX;picture.setPointerCapture(e.pointerId)}};
+  picture.onpointercancel=()=>{startX=null};
+  picture.onpointerup=e=>{
+    if(e.isPrimary&&startX!==null&&Math.abs(e.clientX-startX)>48)display(viewing+(e.clientX<startX?1:-1));
+    startX=null;
+  };
+  preview.onclose=()=>{
+    choose(viewing);
+    const shot=cards[viewing].querySelector('.shot');
+    shot.focus({preventScroll:true});
+    if(!mobile.matches)shot.scrollIntoView({block:'nearest'});
+  };
+})();
