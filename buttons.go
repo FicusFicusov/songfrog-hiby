@@ -87,6 +87,18 @@ func glyph(im *image.RGBA, name string, cx, cy int, col uint32) {
 		}
 	}
 	switch name {
+	case "usb":
+		path(0, 7, 0, -9)
+		path(-3, -6, 0, -10, 3, -6, -3, -6)
+		path(0, 5, -6, 1, -6, -3)
+		path(0, 2, 6, -2, 6, -5)
+		rect(im, cx+4, cy-7, 5, 5, col)
+		line(-7, -5, -5, -5)
+		line(-7, -4, -5, -4)
+		line(-7, -3, -5, -3)
+		line(-1, 8, 1, 8)
+		line(-1, 9, 1, 9)
+		line(-1, 7, 1, 7)
 	case "phone":
 		path(-4, -9, 4, -9, 6, -7, 6, 7, 4, 9, -4, 9, -6, 7, -6, -7, -4, -9)
 		line(-1, 6, 1, 6)
@@ -162,10 +174,10 @@ func (p *painter) button(im *image.RGBA, b button, pressed bool) {
 		if b.style == "selected" {
 			corners(im, b.box, 14, graphite)
 		}
-		glyph(im, "phone", 42, y, fg)
+		glyph(im, b.icon, 42, y, fg)
 		p.text(im, b.label, 64, y+6, -17, 192, ink)
 		if b.style == "selected" {
-			glyph(im, "check", 277, y, accent)
+			glyph(im, "forward", 277, y, accent)
 		}
 	default:
 		bg, fg := uint32(accent), uint32(graphite)

@@ -9,7 +9,11 @@
   const find = byId('find');
   const list = byId('songs');
   const feedback=byId('feedback'), stage=document.querySelector('.stage');
-  const {albums: records, tracks = [], viaPlayer = false, source = ''} = window.library || {};
+  const {albums: records, tracks = [], viaPlayer = false, source = '', usb = '', readOnly = false} = window.library || {};
+  // Keep the original bookmark when landing on the compatibility page after an update.
+  if(viaPlayer&&location.pathname.endsWith('/index.html')){
+    try{history.replaceState(history.state,'','./')}catch{}
+  }
   let session;
   try{session=navigator.mediaSession}catch{}
   const revealLibrary=()=>document.documentElement.removeAttribute('data-starting');
@@ -31,7 +35,7 @@
     use.setAttribute('href','#'+name); svg.append(use); aria(svg,'hidden',true); return svg;
   };
   const clip = (x,lo,hi)=>Math.max(lo,Math.min(hi,x));
-  const key='songfrog.'+(viaPlayer?'device':'demo')+'.';
+  const key='songfrog.'+(usb?'usb':viaPlayer?'device':'demo')+'.';
   const read=(n,f)=>{ try {return JSON.parse(localStorage.getItem(key+n))??f} catch{return f} };
   const save=(n,v)=>{ try {localStorage.setItem(key+n,JSON.stringify(v)); return true} catch{return false} };
   let view='home', position=0, selected=-1, now=null, queue=[], cursor=0, ordered=true;
@@ -167,7 +171,7 @@
           if(view==='home'&&scrollY<100&&!finger&&!raf)discovery();
         },400);
       }
-      if(!viaPlayer)return;
+      if(!viaPlayer||readOnly)return;
       // Bucket by the listener's local calendar, including a midnight
       // crossed while the phone was locked. Keep only unsent deltas in RAM.
       while(ms>0){
@@ -207,7 +211,7 @@
       if(!retry)retry=setTimeout(()=>{retry=0;flush();load()},15000);
     }
     async function flush(){
-      if(!viaPlayer)return;
+      if(!viaPlayer||readOnly)return;
       if(sending||reading){wantFlush=true;return}
       wantFlush=false;
       if(!packet){
@@ -228,7 +232,7 @@
         if(res.status!==204)throw Error();
         packet=null;warned=false;
       }catch{
-        if(!warned){warned=true;notice('Couldn’t save listening time. Retrying…')}
+        if(!warned&&!failed&&!disconnected){warned=true;notice('Couldn’t save listening time. Retrying…')}
         later();
       }finally{
         clearTimeout(timer);sending=false;
@@ -258,7 +262,7 @@
     // Native headset and lock-screen seeks need the same discontinuity
     // handling as a drag in the app. A stalled media clock adds nothing.
     audio.addEventListener('seeking',()=>{anchor=null});
-    return {amount,begin,sample,pause,load,flush};
+    return {amount,begin,sample,pause,load,flush,idle:()=>!sending&&!packet&&!pending.size};
   }
   const listening=createListening();
 
@@ -301,6 +305,12 @@
     return accent;
   }
   let resumeAt = 0, dormant=false, refreshedAt=0;
+  let disconnected=false, probe=null, nextProbe=0, delay=1000, resumeRequest=null;
+  let resumeTimer=0;
+  const canResume=()=>resumeRequest?.ticket===request&&failed&&!userPaused&&!dormant&&!completed&&Date.now()<resumeRequest.until;
+  function cancelResume(){
+    clearTimeout(resumeTimer);resumeTimer=0;resumeRequest=null;
+  }
 
   // Manual rotation works on pause. The animation clock runs only when the
   // media is actually playing, so buffering and hidden tabs never move the view.
@@ -424,8 +434,40 @@
   }
   const scene=startScene();
 
-  txt('source',source==='Simulation'?'Preview':viaPlayer?'HiBy':'Demo');
+  txt('source',usb?source:source==='Simulation'?'Preview':viaPlayer?'HiBy':'Demo');
   $('source').classList.toggle('live',viaPlayer);
+  // Only query a visible local player. Status reads never keep HiBy awake.
+  let nextBattery=0,batteryRead=null,warned=false;
+  function cancelBattery(){
+    clearTimeout(nextBattery);batteryRead?.abort();batteryRead=null;
+  }
+  function showBattery(level){
+    const status=$('source'), known=Number.isInteger(level?.percent)&&level.percent>=0&&level.percent<=100;
+    const low=known&&!level.plugged&&level.percent<=10;
+    status.classList.toggle('low',low);
+    txt('source',known?'HiBy '+level.percent+'%':'HiBy');
+    if(known){
+      const label='HiBy battery '+level.percent+'%'+(level.plugged?', plugged in':'');
+      status.setAttribute('aria-label',label);status.title=label;
+      if(!low)warned=false;
+      if(low&&!warned&&!document.hidden&&!failed){
+        notice('HiBy battery at '+level.percent+'%. Plug in your player.');warned=true;
+      }
+    }else{status.removeAttribute('aria-label');status.removeAttribute('title')}
+  }
+  async function readBattery(){
+    if(!viaPlayer||usb||source==='Simulation'||document.hidden||disconnected||batteryRead)return;
+    clearTimeout(nextBattery);
+    const job=batteryRead=new AbortController(),limit=setTimeout(()=>job.abort(),4000);
+    let level;
+    try{
+      const r=await fetch('power',{cache:'no-store',redirect:'error',signal:job.signal});
+      if(r.status===200)level=await r.json();
+    }catch{}finally{clearTimeout(limit)}
+    if(batteryRead!==job)return;
+    batteryRead=null;showBattery(level);
+    nextBattery=setTimeout(readBattery,level?.percent<=10?15000:60000);
+  }
   const shades=['#735683','#89453d','#336573'];
   // A local sleeve for the three examples and distinct illustrations for
   // records without an image. These three small bitmaps are shared.
@@ -580,7 +622,7 @@
     // Repaint cached sleeves immediately. Keep the radio free for
     // audio until the first few seconds after a seek have arrived.
     artDeferred=!!stream&&running()&&!inBuffer(audio.currentTime,3);
-    if(artDeferred)return;
+    if(artDeferred||disconnected)return;
     for(const g of todo){
       if(activeArt.size>=(running()?1:2))return;
       if(needArt(g))downloadArt(g);
@@ -590,6 +632,7 @@
     // background pass and a large collection never loops through evictions.
     idleTimer=setTimeout(()=>{
       idleTimer=0;
+      if(disconnected)return;
       if(document.hidden||running()||activeArt.size||raf||finger){scheduleArt();return}
       while(idleIndex<total&&used<maxBytes-65536&&stored.size<maxItems){
         const n=++idleIndex,g=albumAt(Math.round(idleStart)+(n%2?1:-1)*Math.ceil(n/2));
@@ -613,6 +656,7 @@
       if(!idle||g===selected||g===now?.g||[...waitingArt].some(e=>+e.dataset.art===g))repaintArt(g);
     }catch{
       retryAt.set(g,Date.now()+12000);setTimeout(scheduleArt,12100);
+      if(!disconnected&&!running())checkLibrary();
     }finally{
       clearTimeout(timeout);activeArt.delete(g);scheduleArt();
     }
@@ -624,7 +668,7 @@
   let offer=null, chooser=null, offerTimer=0, lookupAt=0;
   const lookupEnabled=()=>window.library.onlineArt===true||read('onlineArt',false);
   function offerCover(){
-    if(!viaPlayer||document.hidden||picker.open)return;
+    if(!viaPlayer||usb||document.hidden||picker.open)return;
     const detail=view==='album';
     const g=detail?selected:running()?now?.g:null;
     const a=albums[g], missing=a&&absent.has(g)&&!stored.has(g);
@@ -691,7 +735,7 @@
       row.append(button);
     }
     const n=a.list.length;
-    const effect=a.embed?'Adds this cover to '+(n===1?'one FLAC file':n+' FLAC files')+' on HiBy and saves it on this phone.':'Saves this cover on this phone.';
+    const effect=a.embed?'Adds this cover to '+(n===1?'one FLAC file':n+' FLAC files')+' on HiBy and saves it on this device.':'Saves this cover on this device.';
     txt('coverNote',busy?'Saving to HiBy… Keep SongFrog open.':task.error||
       (picked?effect:count?'Select the artwork for this album.':task.searching?'Looking for covers…':
         !task.started?'Search MusicBrainz by artist and album when a cover is missing.':
@@ -889,7 +933,7 @@
       }
       absent.delete(g);retain(g,data);persist(g,data);repaintArt(g);
       show('findCover',false);picker.close();
-      notice(a.embed?'Cover saved to HiBy.':db?'Cover saved on this phone.':'Cover saved for this session.');
+      notice(a.embed?'Cover saved to HiBy.':db?'Cover saved on this device.':'Cover saved for this session.');
     }catch{task.error='Couldn’t confirm the save. Check Bluetooth and try again.'}
     finally{task.saving=false;drawPicker(task)}
   };
@@ -1028,7 +1072,17 @@
     if(!Array.isArray(ids))throw Error();
     liked=new Set(ids);remote=true;
   }
+  async function syncLikes(){
+    if(syncing)return;
+    syncing=true;
+    const stop=new AbortController(),timeout=setTimeout(()=>stop.abort(),7000);
+    try{await likeRequest('',{cache:'no-store',signal:stop.signal})}
+    catch{if(!disconnected)checkLibrary()}
+    finally{clearTimeout(timeout);syncing=false;updateLikes()}
+  }
   async function toggleLike(t){
+    if(readOnly){notice('Card is read-only. Likes can’t be saved.');return}
+    if(usb&&!remote&&!syncing){notice('Can’t read likes on HiBy. Try again.');syncLikes();return}
     if(syncing){notice('Saving liked songs…');return}
     const before=liked, value=!liked.has(t.id);
     liked=new Set(value?[t.id,...liked]:[...liked].filter(id=>id!==t.id));
@@ -1038,7 +1092,7 @@
         {method:'POST',headers:{'X-SongFrog':'1'}});
       else if(!save('liked',[...liked]))notice('Likes are available in this tab only.');
       else if(viaPlayer)notice('Saved in this browser only.');
-    }catch{liked=before;notice('Couldn’t save. Check your connection.');updateLikes()}
+    }catch{liked=before;notice('Couldn’t save. Check your connection.');updateLikes();checkLibrary()}
     finally{syncing=false}
   }
   function trackRow(t,number,onSelect,subtitle){
@@ -1238,7 +1292,7 @@
     for(const rail of feed.querySelectorAll('.rack'))rail.scrollLeft=scrolls.get(rail.dataset.name)||0;
     const footer=make('p','summary',[total+(total===1?' album':' albums'),tracks.length+(tracks.length===1?' song':' songs')].join(' · '));
     feed.append(footer);
-    if(viaPlayer && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches){
+    if(viaPlayer && !usb && /iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches){
       const help=make('p','summary','In Safari, tap Share → Add to Home Screen to open SongFrog from its icon.');
       feed.append(help);
     }
@@ -1357,7 +1411,7 @@
     document.body.className=[home?'front':album?'detail':artist?'artistView':full?'full':'browse',
       now&&!full?'docked':'',!audio.paused?'running':''].join(' ');
     document.querySelector('h1').hidden=!home;
-    show('source',home);show('viewName',!home);txt('viewName',names[view]);show('return',!home);
+    show('source',home&&!disconnected);show('retryLink',home&&disconnected);show('viewName',!home);txt('viewName',names[view]);show('return',!home);
     aria($('saved'),'expanded',view==='likes');aria(find,'expanded',view==='search');
     show('home',home||album||artist);show('deck',full);show('shelf',browsing||album||artist);show('feed',home||artist);
     for(const id of ['focusAlbum','flow','catalogBar'])show(id,!artist);
@@ -1452,7 +1506,7 @@
     save('recent',historyList);
   }
   function controls(){
-    const on=running();
+    const on=running()||canResume();
     document.body.classList.toggle('running',on);
     for(const button of [play,$('quickPlay')]){
       aria(button,'label',on?'Pause':'Play');
@@ -1549,19 +1603,38 @@
   }
   // Notify the display only when the phone has started playing. Opening
   // the page or preloading a playlist should never hide the pairing code.
-  let announced=false, attempts=0, sending=false;
-  async function notifyPlayer(){
-    if(!viaPlayer||announced||sending||attempts>=3||!running())return;
-    sending=true; attempts++;
+  // One volatile ID per window. A paused second tab cannot mark a
+  // background player idle. No periodic requests during playback.
+  const windowID=Math.random().toString(36).slice(2);
+  let announced=false, desired=false, sending=false, attempts=0, lastBrowse=-Infinity;
+  function signalPlayer(state,signal){
+    return fetch('listening',{method:'POST',headers:{'X-SongFrog':'1',
+      'X-SongFrog-Window':windowID,'X-SongFrog-State':state},signal,keepalive:true});
+  }
+  async function notifyPlayer(on=running()){
+    if(!viaPlayer||usb)return;
+    if(desired!==on){desired=on;attempts=0}
+    if(announced===desired||sending||attempts>=3)return;
+    sending=true;attempts++;
     const stop=new AbortController(),timer=setTimeout(()=>stop.abort(),3500);
     try{
-      const r=await fetch('listening',{method:'POST',headers:{'X-SongFrog':'1'},signal:stop.signal});
-      announced=r.ok;
+      const r=await signalPlayer(on?'':'paused',stop.signal);
+      if(r.ok)announced=on;
     }catch{}finally{
       clearTimeout(timer);sending=false;
-      if(!announced&&attempts<3)setTimeout(notifyPlayer,1000);
+      // A lost response may still have reached HiBy. Send the current
+      // state after a change even if the earlier request timed out.
+      if(desired!==on){announced=on;notifyPlayer(desired)}
+      else if(announced!==desired&&attempts<3)setTimeout(()=>notifyPlayer(desired),1000);
     }
   }
+  function browsing(){
+    if(!viaPlayer||usb||running()||document.hidden||performance.now()-lastBrowse<60000)return;
+    lastBrowse=performance.now();
+    signalPlayer('browse').catch(()=>{});
+  }
+  document.addEventListener('pointerdown',browsing,{passive:true});
+  document.addEventListener('keydown',browsing);
   function loading(){
     clearTimeout(waiting);
     scene.playing(false);
@@ -1611,7 +1684,7 @@
       // once at the actual playback clock, never switch the user's codec.
       aptx.report(audio,reason);
       if(retrying || ['network','timeout','short','http','header','decoder'].includes(reason)){
-        aptx.report(audio,'stopped');failure();return;
+        aptx.report(audio,'stopped');failure(reason);return;
       }
       if(currentSource()&&audio.readyState&&!audio.ended)tick();
       aptx.report(audio,'retry');
@@ -1623,13 +1696,32 @@
       select(cursor,playTime,true,true,false,true);
       return;
     }
-    failure();
+    failure(reason);
   }
-  function failure(){
+  function failure(reason){
     if(!now||failed)return;
+    rememberProgress(true);
     failed=true;transport?.close();ready();audio.pause();scene.playing(false);controls();
     show('toast',false);
-    txt('status',viaPlayer&&!usingAptx?'Check Bluetooth and Personal Hotspot. Tap Play to retry.':'Can’t play this song. Tap Play to retry.');
+    txt('status','Can’t play this song. Tap Play to retry.');
+    if(viaPlayer&&window.library.revision){
+      if(!userPaused&&!dormant&&!completed){
+        // The phone may have recovered while the last buffered audio was
+        // playing, or while iOS suspended the page. Retry a broken stream
+        // once even if the revision endpoint is already reachable.
+        const transportFailure=!retrying&&['network','timeout','short','stalled'].includes(reason);
+        cancelResume();
+        resumeRequest={ticket:request,until:Date.now()+60000,transportFailure};
+        resumeTimer=setTimeout(()=>{
+          cancelResume();controls();
+          if(failed)txt('status',disconnected?'Waiting for HiBy…':'Tap Play to continue.');
+        },60000);
+        controls();
+        txt('status','Checking for HiBy…');
+      }
+      if(document.hidden)return;
+      checkLibrary(true);
+    }
   }
   function run(){
     const ticket=request;
@@ -1674,6 +1766,7 @@
       currentSong(t,i,chapter.start); tick();run();return;
     }
     const seekStart=!!stream && t===now;
+    cancelResume();
     ++request;++serial;retrying=retry;firstAudio=true;checkAt=60;underrun=null;
     transport?.close();transport=null;
     usingAptx=!!(match && t.aac && available(t) && preferAptx && !playlistOnly);
@@ -1734,7 +1827,7 @@
     }else{
       audio.disableRemotePlayback=false;
       audio.removeAttribute('disableremoteplayback');
-      audio.src=stream?stream+path+options:t.url+(match?'?listen=1':'');
+      audio.src=stream?stream+path+options:t.url+(match&&!usb?'?listen=1':'');
     }
     if(autoplay)run();else{audio.load();controls();rememberProgress(true)}
   }
@@ -1747,10 +1840,12 @@
     start(items,items.indexOf(t),true,at);
   }
   function pausePlayback(){
-    userPaused=true;ready();audio.pause();controls();
+    userPaused=true;cancelResume();ready();audio.pause();controls();
+    if(failed&&disconnected)txt('status','Waiting for HiBy…');
   }
   function toggle(){
     if(!now)return;
+    if(canResume())return pausePlayback();
     if(dormant||failed||completed||audio.ended||audio.error)
       return select(cursor,completed||(audio.ended&&!failed)?0:playTime,true);
     if(running())pausePlayback();else run();
@@ -1764,6 +1859,7 @@
     scrubbing=false;
     if(!now || !Number.isFinite(value))return;
     const target=clip(value,0,Math.max(0,duration()-.05));
+    if(failed){select(cursor,target,true,canResume());return}
     if(dormant||completed){select(cursor,target,true,false);return}
     if(stream&&!inBuffer(offset+target)){
       select(cursor,target,true,!userPaused&&!failed);return;
@@ -1803,12 +1899,13 @@
   audio.onplaying=()=>{
     if(!currentSource()||!running())return;
     if(userPaused){audio.pause();return}
+    if(disconnected)checkLibrary();
     if(usingAptx&&firstAudio){firstAudio=false;aptx.report(audio,'playing')}
     recoveredAudio();
     listening.begin();markHeard();ready();scene.playing(true);controls();tick();offerCover();notifyPlayer();
   };
   audio.onplay=controls;
-  audio.onpause=()=>{if(audio.paused){underrun=null;listening.pause();ready();controls();scheduleArt();rememberProgress(true)}};
+  audio.onpause=()=>{if(audio.paused){notifyPlayer(false);underrun=null;listening.pause();ready();controls();scheduleArt();rememberProgress(true)}};
   audio.ontimeupdate=tick;
   audio.onprogress=()=>{
     if(!currentSource())return;
@@ -1837,10 +1934,10 @@
     completed=true;
     listening.pause();ready();audio.pause();tick();controls();
     if(cursor<queue.length-1)next();
-    else {rememberProgress(true);notice('End of queue')}
+    else {notifyPlayer(false);rememberProgress(true);notice('End of queue')}
   }
   if(session){
-    const actions={play:()=>{if(!running())toggle()},pause:pausePlayback,
+    const actions={play:()=>{if(!running()&&!canResume())toggle()},pause:pausePlayback,
       previoustrack:prev,nexttrack:next,seekto:e=>seekTime(e.seekTime),
       seekbackward:e=>seekTime(playTime-(e.seekOffset||10)),seekforward:e=>seekTime(playTime+(e.seekOffset||10))};
     for(const [name,action] of Object.entries(actions))try{session.setActionHandler(name,action)}catch{}
@@ -1848,28 +1945,81 @@
   document.addEventListener('keydown',e=>{
     if(e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement||e.altKey||e.ctrlKey||e.metaKey)return;
     if($('coverPicker').open)return;
+    if($('linkHelp')?.open)return;
     if(e.key==='Escape'&&view!=='home')back();
     if(e.code==='Space'&&e.target===document.body&&now){e.preventDefault();toggle()}
   });
-  async function checkLibrary(){
-    if(!viaPlayer||!window.library.revision||document.hidden||Date.now()-refreshedAt<1500)return;
-    refreshedAt=Date.now();
-    const stop=new AbortController(), timer=setTimeout(()=>stop.abort(),4000);
-    try{
-      const r=await fetch('revision',{cache:'no-store',signal:stop.signal});
-      if(!r.ok)throw Error();
-      const revision=await r.text();
-      if(!/^[0-9a-f]{24}$/.test(revision))throw Error();
-      if(revision!==window.library.revision){
-        if(running()){notice('Update ready. Pause to refresh.');refreshOnPause=true}
-        else{rememberProgress(true);location.reload()}
-      }else if(failed){
-        txt('status','HiBy connected. Tap Play to continue.');
-      }
-    }catch{
-      if(!running())notice('Open SongFrog on HiBy and check Personal Hotspot.');
-    }finally{clearTimeout(timer)}
+  // Only a response from this private library proves a working link.
+  // The phone can have mobile internet throughout a Bluetooth outage.
+  const link=window.SongFrogLink;
+  function showLink(offline){
+    if(!offline)link?.close();
+    if(offline){cancelBattery();if(!usb)showBattery(null)}
+    const reconnect=disconnected&&!offline;
+    disconnected=offline;
+    if(reconnect)readBattery();
+    $('source').classList.toggle('live',!offline);
+    show('source',view==='home'&&!offline);
+    show('retryLink',view==='home'&&offline);
   }
+  function stopProbe(){
+    clearTimeout(nextProbe);nextProbe=0;
+    probe?.abort();probe=null;
+  }
+  async function checkLibrary(force=false,guide=false){
+    if(!viaPlayer||!window.library.revision||document.hidden||probe)return;
+    if(!force&&!disconnected&&Date.now()-refreshedAt<1500)return;
+    clearTimeout(nextProbe);nextProbe=0;
+    refreshedAt=Date.now();
+    const stop=probe=new AbortController(), timer=setTimeout(()=>stop.abort(),4000);
+    let revision;
+    try{
+      const r=await fetch('revision',{cache:'no-store',signal:stop.signal,redirect:'error'});
+      if(!r.ok)throw Error();
+      revision=await r.text();
+      if(!/^[0-9a-f]{24}$/.test(revision))throw Error();
+    }catch{
+      if(probe!==stop||document.hidden)return;
+      if(!disconnected&&!failed&&view!=='home')notice('Waiting for HiBy…');
+      showLink(true);
+      if(guide&&view==='home'&&!running()&&!$('coverPicker').open)link?.show();
+      if(failed){show('toast',false);txt('status',canResume()?'Waiting for HiBy… Tap Pause to stop.':'Waiting for HiBy…')}
+      controls();
+      nextProbe=setTimeout(()=>checkLibrary(true),link?.retryDelay(delay)??delay);
+      delay=Math.min(10000,delay*2);
+      return;
+    }finally{
+      clearTimeout(timer);
+      if(probe===stop)probe=null;
+    }
+    if(document.hidden||stop.signal.aborted)return;
+    const returned=disconnected, resume=canResume()&&(returned||resumeRequest.transportFailure);
+    showLink(false);delay=1000;cancelResume();
+    if(revision!==window.library.revision){
+      if(running()){notice('Update ready. Pause to refresh.');refreshOnPause=true}
+      else{rememberProgress(true);location.reload()}
+      return;
+    }
+    if(!returned&&!resume&&failed)txt('status','Can’t play this song. Tap Play to retry.');
+    if(returned||resume){
+      announced=false;attempts=0;
+      if(resume)select(cursor,playTime,true,true,false,false,true);
+      else if(failed)txt('status','HiBy connected. Tap Play to continue.');
+      if(running())notifyPlayer();
+      retryAt.clear();scheduleArt();listening.flush();listening.load();syncLikes();
+      if(!resume)notice('HiBy connected.');else show('toast',false);
+    }
+    controls();
+  }
+  const recheck=()=>{stopProbe();return checkLibrary(true)};
+  link?.setRetry(recheck);
+  $('retryLink').onclick=()=>{
+    if(link)link.show();else notice('Checking for HiBy…');
+    recheck();
+  };
+  window.addEventListener('online',()=>checkLibrary(true));
+  window.addEventListener('offline',()=>checkLibrary(true));
+  window.addEventListener('focus',()=>{if(disconnected)checkLibrary(true)});
   let refreshOnPause=false;
   audio.addEventListener('pause',()=>{
     if(refreshOnPause&&audio.paused&&!document.hidden){rememberProgress(true);location.reload()}
@@ -1879,11 +2029,11 @@
       if(document.hidden)checkAt=audio.currentTime+55;
       aptx.report(audio,document.hidden?'hidden':'visible');
     }
-    if(document.hidden){listening.sample();listening.flush();rememberProgress(true)}
-    else{tick();listening.load();scheduleArt();offerCover();if(view==='home')discovery();checkLibrary()}
+    if(document.hidden){cancelBattery();stopProbe();listening.sample();listening.flush();rememberProgress(true)}
+    else{readBattery();tick();listening.load();scheduleArt();offerCover();if(view==='home')discovery();checkLibrary(true,true)}
   });
-  window.addEventListener('pageshow',e=>{if(e.persisted)checkLibrary()});
-  window.addEventListener('pagehide',()=>{listening.sample();listening.flush();rememberProgress(true)});
+  window.addEventListener('pageshow',e=>{if(e.persisted){readBattery();checkLibrary(false,true)}});
+  window.addEventListener('pagehide',event=>{cancelBattery();if(!event.persisted||!running())notifyPlayer(false);stopProbe();listening.sample();listening.flush();rememberProgress(true)});
   function launch(){
     mode();render({view:'home',g:albumAt(position)});
     revealLibrary();
@@ -1897,10 +2047,99 @@
         queue=ordered?albums[t.g].list:saved;
         select(queue.indexOf(t),resume.at,true,false,true);
       }
-      listening.load();syncing=true;
-      likeRequest('').catch(()=>{}).finally(()=>{syncing=false;updateLikes()});
+      listening.load();syncLikes();readBattery();
     }
   }
+
+  // The computer keeps one local URL for discovery. A new card gets a fresh
+  // media namespace, so a request from the old tab cannot target it.
+  function connectUSB(){
+    const button=make('button','live',source);
+    button.id='source';
+    button.title=usb==='adb'?'Disconnect HiBy (ADB)':'Disconnect HiBy (USB Storage)';
+    aria(button,'label',button.title);
+    $('source').replaceWith(button);
+    document.title='SongFrog USB';
+    let usbTab;
+    function keepTab(){try{usbTab?.close();usbTab=new EventSource('../tab')}catch{}}
+    keepTab();
+    window.addEventListener('pagehide',()=>usbTab?.close());
+    window.addEventListener('pageshow',e=>{if(e.persisted)keepTab()});
+    const dialog=$('linkHelp'),close=$('linkClose'),confirm=$('linkCheck');
+    const message=make('p','usbMessage');
+    $('linkSteps').replaceWith(message);message.id='linkSteps';
+    dialog.querySelector('details').hidden=true;
+    dialog.classList.add('usb');
+    confirm.replaceChildren();
+    close.hidden=false;
+    close.onclick=()=>dialog.close();
+    dialog.onclose=()=>{leave.hidden=true};
+    try{Pond.render($('linkPond'),0,0,false,0,0)}catch{$('linkPond').hidden=true}
+    const leave=make('button','link','Disconnect without saving');
+    leave.hidden=true;confirm.after(leave);
+    let ending=false,polling=false,misses=0,canReopen=false;
+    const wait=ms=>new Promise(done=>setTimeout(done,ms));
+    function prompt(title,hint,label){
+      txt('linkTitle',title);message.textContent=hint;confirm.textContent=label;
+      if(!dialog.open)dialog.showModal();
+      $('linkTitle').focus();
+    }
+    function closed(){
+      pausePlayback();leave.hidden=true;
+      usbTab?.close();
+      prompt('Can’t reach SongFrog USB','Reopen SongFrog USB on this computer.',canReopen?'Open SongFrog USB':'Close');
+      button.onclick=closed;
+      confirm.onclick=()=>{if(canReopen)location.href='songfrog-usb://open';else dialog.close()};
+    }
+    button.onclick=()=>prompt('Disconnect HiBy?',usb==='adb'?
+      'Playback will stop on this computer. Leave the cable connected until SongFrog finishes.':
+      'Playback will stop on this computer. Eject the drive after SongFrog disconnects.','Disconnect');
+    dialog.oncancel=e=>{if(ending)e.preventDefault()};
+    confirm.onclick=()=>finish(false);
+    leave.onclick=()=>finish(true);
+    async function finish(discard){
+      if(ending)return;
+      leave.hidden=true;
+      ending=true;confirm.disabled=close.disabled=true;
+      pausePlayback();rememberProgress(true);listening.pause();
+      confirm.textContent='Disconnecting…';
+      try{
+        const deadline=Date.now()+5500;
+        while(!discard&&(syncing||!listening.idle())&&Date.now()<deadline)await wait(90);
+        if(!discard&&(syncing||!listening.idle())){
+          message.textContent='Some changes haven’t been saved. Check your card and try again.';
+          leave.hidden=false;
+          listening.flush();return;
+        }
+        const r=await fetch('disconnect',{method:'POST',headers:{'X-SongFrog':'1'}});
+        if(!r.ok)throw Error();
+        location.replace('../');
+      }catch{message.textContent='Check the cable and try again.'}
+      finally{confirm.disabled=close.disabled=ending=false;confirm.textContent=leave.hidden?'Disconnect':'Try again'}
+    }
+    const path=location.pathname.split('/').filter(Boolean).pop()+'/';
+    async function poll(){
+      if(polling||ending||document.hidden)return;
+      polling=true;
+      const ctl=new AbortController(),timeout=setTimeout(()=>ctl.abort(),3500);
+      try{
+        const r=await fetch('../usb.json',{cache:'no-store',redirect:'error',signal:ctl.signal});
+        if(!r.ok)throw Error();
+        const state=await r.json();
+        canReopen=state.platform==='darwin';
+        misses=0;
+        if(state.path!==path&&!ending){
+          pausePlayback();rememberProgress(true);location.replace('../#unplugged');
+        }
+      }catch{if(++misses===2&&!ending)closed()}
+      finally{clearTimeout(timeout);polling=false}
+    }
+    setInterval(poll,2200);
+    document.addEventListener('visibilitychange',poll);
+    window.addEventListener('pageshow',poll);
+    if(readOnly)notice('Card is read-only. Likes and listening time won’t be saved.');
+  }
+  if(usb)connectUSB();
   if(viaPlayer)Promise.race([warmArt(),new Promise(done=>setTimeout(done,280))]).then(launch,launch);
   else launch();
 })();

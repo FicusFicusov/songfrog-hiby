@@ -31,21 +31,31 @@ const (
 	updateOffer
 	applying
 	updated
+	chooseOutput
+	phoneSetup
+	macSetup
+	manualOff
+	idleReturn
+	lowReturn
+	stopping
+	powerFailed
 )
 
 type screen struct {
-	title, first, second, third, action string
-	icon, style, url, phone             string
-	names                               [2]string
-	kind                                stage
-	index, total                        int
-	command, pressed                    key
-	updates, problem, listening, exit   bool
-	animation, beat                     int
+	title, first, second, third, action       string
+	icon, style, url, phone                   string
+	names                                     [2]string
+	kind                                      stage
+	index, total                              int
+	command, pressed                          key
+	updates, problem, listening, exit, paused bool
+	showReturn                                bool
+	animation, beat                           int
+	battery                                   supply
 }
 
 func chooseScreen(phones []pairedDevice, index int) screen {
-	s := screen{kind: pickPhone, title: phones[index].name, first: "Turn on your iPhone’s Personal Hotspot.", total: len(phones), index: index, action: "Connect", icon: "bluetooth", command: confirm}
+	s := screen{kind: pickPhone, title: phones[index].name, first: "Tap a device to connect.", total: len(phones), index: index}
 	start := index - index%2
 	for i := start; i < min(start+2, len(phones)); i++ {
 		s.names[i-start] = phones[i].name
@@ -53,8 +63,23 @@ func chooseScreen(phones []pairedDevice, index int) screen {
 	return s
 }
 func (s screen) forPhone(name string) screen { s.phone = name; return s }
+func phoneStandby(d pairedDevice, multiple, updates, lost bool) screen {
+	s := connecting.forPhone(d.name)
+	s.updates = updates
+	if lost {
+		s.title = disconnected.title
+	}
+	if d.playerName != "" {
+		s.second = "select " + d.playerName + "."
+	}
+	if !multiple {
+		s.action = ""
+		s.command = 0
+	}
+	return s
+}
 func codeScreen(addr string) screen {
-	return screen{title: "Open SongFrog", first: "Use your iPhone’s camera to scan", second: "the code, or tap your saved icon.", url: addr, action: "Screen off", command: sleepNow, style: "secondary", icon: "moon"}
+	return screen{title: "Open SongFrog", first: "Tap your SongFrog icon", second: "or scan this code.", url: addr, action: "Screen off", command: sleepNow, style: "secondary", icon: "moon"}
 }
 func problem(title, a, b string) screen {
 	return screen{title: title, first: a, second: b, problem: true, action: "Try again", command: confirm, icon: "retry"}
@@ -67,19 +92,20 @@ func linkProblem(title, a, b string) screen {
 }
 
 var (
-	reading      = screen{kind: loading, title: "Reading your card…", first: "Looking for music and album art."}
-	finding      = screen{kind: loading, title: "Finding phones…", first: "Checking Bluetooth on your HiBy."}
-	connecting   = screen{kind: dialing, title: "Connecting…", first: "Keep Personal Hotspot on.", action: "Cancel", style: "secondary", command: backToPhones}
-	noBT         = problem("Bluetooth unavailable", "Exit SongFrog to turn on Bluetooth", "in your HiBy settings.")
-	noPhone      = problem("No paired phones", "Exit SongFrog to pair your iPhone", "in your HiBy’s Bluetooth settings.")
-	noMusic      = problem("No songs found", "Check your folders or add songs", "to the SongFrog-Music folder.")
-	cardError    = problem("Can’t read the card", "Check that your music folders", "open on your HiBy.")
-	badFolders   = problem("Check folders.txt", "Use the exact folder names", "from your music card.")
-	tooMany      = problem("Too many songs", "Choose folders with up to", "5,000 songs in total.")
-	radioError   = linkProblem("Can’t reach iPhone", "On your iPhone, turn on Bluetooth", "and Personal Hotspot.")
-	panError     = linkProblem("Hotspot unavailable", "Turn on Cellular Data, then open", "Personal Hotspot and turn on").extraLine("Allow Others to Join.")
-	disconnected = linkProblem("Connection lost", "Keep your iPhone nearby.", "Check that Personal Hotspot is on.")
-	expired      = linkProblem("Session ended", "Try again, then open SongFrog", "on your iPhone.")
+	reading       = screen{kind: loading, title: "Reading your card…", first: "Looking for music and album art."}
+	finding       = screen{kind: loading, title: "Finding devices…", first: "Checking Bluetooth on your HiBy."}
+	connecting    = screen{kind: dialing, title: "Waiting to connect", first: "In the other device’s Bluetooth menu,", second: "select your player.", action: "Change device", icon: "bluetooth", style: "secondary", command: backToPhones}
+	noBT          = screen{kind: chooseOutput, problem: true, title: "Choose a connection", first: "Bluetooth is unavailable.", second: "You can still use USB.", action: bluetoothLabel, icon: "bluetooth", style: "secondary", command: openPhoneHelp}
+	noPhone       = screen{kind: chooseOutput, problem: true, title: "No devices found", first: "Pair a device in CompásOS", second: "or connect via USB.", action: bluetoothLabel, icon: "bluetooth", style: "secondary", command: openPhoneHelp}
+	noMusic       = problem("No songs found", "Check your folders or add songs", "to the SongFrog-Music folder.")
+	cardError     = problem("Can’t read the card", "Check that your music folders", "open on your HiBy.")
+	badFolders    = problem("Check folders.txt", "Use the exact folder names", "from your music card.")
+	tooMany       = problem("Too many songs", "Choose folders with up to", "5,000 songs in total.")
+	radioError    = linkProblem("Bluetooth unavailable", "Check Bluetooth on both devices.", "")
+	panError      = radioError
+	bookmarkError = linkProblem("Check the card", "SongFrog can’t read or save", "your private link on the card.")
+	disconnected  = linkProblem("Connection lost", "Check Bluetooth on both devices.", "")
+	expired       = linkProblem("Session ended", "Try again, then open SongFrog", "on your other device.")
 )
 
 //go:embed assets/pond.png
@@ -207,12 +233,14 @@ func (p *painter) render(s screen) (*image.RGBA, error) {
 	p.cache = nil
 	im := image.NewRGBA(image.Rect(0, 0, width, height))
 	rect(im, 0, 0, width, height, graphite)
-	if s.kind != reconnect && s.kind != updateOffer {
+	if s.kind != reconnect && s.kind != updateOffer && s.kind != macSetup && s.kind != phoneSetup {
 		xdraw.NearestNeighbor.Scale(im, image.Rect(16, 15, 168, 41), p.brand, p.brand.Bounds(), draw.Over, nil)
 	}
-	if s.url != "" || s.animation > 0 {
+	if s.battery.known && !s.updates && (s.kind >= manualOff || s.exit || s.url != "" || s.animation > 0) {
+		p.gauge(im, s)
+	} else if s.url != "" || s.animation > 0 {
 		rounded(im, image.Rect(193, 24, 201, 32), 4, online, graphite)
-		p.text(im, "iPhone", 208, 33, 14, 54, muted)
+		p.text(im, "Ready", 208, 33, 14, 54, muted)
 	}
 	if s.url != "" {
 		if err := drawQR(im, s.url); err != nil {
@@ -223,18 +251,23 @@ func (p *painter) render(s screen) (*image.RGBA, error) {
 		p.text(im, s.second, -1, 386, 16, 288, muted)
 	} else {
 		art := p.day
-		if s.problem {
+		if s.problem || s.kind >= manualOff {
 			art = p.night
 		}
 		draw.Draw(im, image.Rect(16, 56, 304, 184), art, image.Point{}, draw.Src)
 		switch {
+		case s.kind >= manualOff:
+			p.text(im, s.title, 16, 224, -23, 288, ink)
+			p.text(im, s.first, 16, 256, 17, 288, muted)
+			p.text(im, s.second, 16, 279, 17, 288, muted)
+			p.text(im, s.third, 16, 311, 16, 288, muted)
 		case s.kind == pickPhone:
-			heading := "Choose a phone"
+			heading := "Choose a device"
 			if s.total == 1 {
-				heading = "Your phone"
+				heading = "Your device"
 			}
 			if s.total > 2 {
-				heading = fmt.Sprintf("Phones · %d / %d", s.index/2+1, (s.total+1)/2)
+				heading = fmt.Sprintf("Devices · %d / %d", s.index/2+1, (s.total+1)/2)
 			}
 			p.text(im, heading, 16, 220, -23, 192, ink)
 			p.text(im, s.first, 16, 246, 16, 288, muted)
@@ -245,8 +278,12 @@ func (p *painter) render(s screen) (*image.RGBA, error) {
 		default:
 			y := 245
 			if s.phone != "" {
-				glyph(im, "phone", 25, 220, muted)
-				p.text(im, s.phone, 44, 226, 16, 258, muted)
+				glyph(im, "bluetooth", 25, 220, muted)
+				limit := 258
+				if s.kind == dialing {
+					limit = 196
+				}
+				p.text(im, s.phone, 44, 226, 16, limit, muted)
 				y = 274
 			}
 			p.text(im, s.title, 16, y, -23, 288, ink)
@@ -272,18 +309,25 @@ func (p *painter) render(s screen) (*image.RGBA, error) {
 	return im, nil
 }
 func (s screen) waiting() bool {
-	return s.kind == loading || s.kind == dialing || s.kind == updating || s.kind == applying
+	return s.kind == loading || s.kind == dialing || s.kind == updating || s.kind == applying || s.kind == stopping
 }
 func animate(im *image.RGBA, s screen) {
 	if s.animation > 0 {
 		pulse(im, s.animation)
 		return
 	}
-	rect(im, 132, 343, 56, 23, graphite)
+	left, top := 132, 343
+	if s.kind == dialing && s.phone != "" {
+		left, top = 248, 207
+	}
+	if s.kind == dialing && s.phone == "" {
+		top = 314
+	}
+	rect(im, left, top, 56, 23, graphite)
 	hop := [12]int{0, 2, 6, 9, 6, 2}
 	for i := 0; i < 3; i++ {
-		x := 142 + 14*i
-		y := 356 - hop[(s.beat+12-i*2)%12]
+		x := left + 10 + 14*i
+		y := top + 13 - hop[(s.beat+12-i*2)%12]
 		rounded(im, image.Rect(x, y, x+8, y+8), 4, accent, graphite)
 	}
 }
@@ -315,5 +359,41 @@ func pulse(im *image.RGBA, n int) {
 	for i := 0; i < 7; i++ {
 		h := wave[(steps-n+2*i)%10]
 		rect(im, 136+7*i, 367-h, 4, h, accent)
+	}
+}
+
+// Keep the same slot on the right of the header, clear of both the QR
+// quiet zone and the exit button.
+func (p *painter) gauge(im *image.RGBA, s screen) {
+	b := s.battery
+	x := 227
+	if s.kind >= manualOff || s.exit {
+		x = 271
+	}
+	if s.url != "" || s.animation > 0 {
+		rounded(im, image.Rect(x-51, 24, x-43, 32), 4, online, graphite)
+	}
+	color := uint32(ink)
+	if !b.plugged && b.percent <= 10 {
+		color = accent
+	}
+	label := fmt.Sprintf("%d%%", b.percent)
+	w := font.MeasureString(p.faces[14], label).Ceil()
+	p.text(im, label, x-w-5, 33, 14, 40, color)
+	rounded(im, image.Rect(x, 21, x+29, 36), 4, muted, graphite)
+	rounded(im, image.Rect(x+1, 22, x+28, 35), 3, graphite, muted)
+	rect(im, x+30, 26, 2, 5, muted)
+	if b.percent > 0 {
+		rect(im, x+3, 24, max(1, 23*b.percent/100), 9, color)
+	}
+	if b.plugged {
+		for y := 0; y < 11; y++ {
+			left := x + 15 - y
+			if y >= 5 {
+				left += 4
+			}
+			rect(im, left-1, 23+y, 5, 1, graphite)
+			rect(im, left, 23+y, 3, 1, online)
+		}
 	}
 }

@@ -7,6 +7,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"net"
 	"os"
 	"os/signal"
 	"runtime"
@@ -148,15 +149,18 @@ func compas() error {
 		return err
 	}
 	updates := deviceUpdater()
-	if updates != nil && updates.recover() != nil {
-		updates = nil
+	if updates != nil {
+		// Keep Updates accessible so recovery can be retried after a card error.
+		updates.recovery = updates.recover()
 	}
-	p := panel{update: updates, input: input, touches: touches, power: displayPower(f, pixels), phones: listDevices, dial: radio, library: cardLibrary("/data/mnt/sd_0"), display: func(s screen) error {
-		im, err := paint.render(s)
-		if err != nil {
-			return err
-		}
-		return f.paint(pixels, im)
-	}}
+	settings := playerPowerSettings()
+	p := panel{listenMac: func() (net.Listener, error) { return net.Listen("unix", "@"+macLinkName) }, settings: settings, battery: func() supply { return readSupply(os.DirFS("/sys")) }, powerOff: requestSystemOff,
+		update: updates, input: input, touches: touches, power: displayPower(f, pixels, settings), phones: listDevices, dial: awaitPhone, onLaunch: resumePhone, automatic: true, library: cardLibrary("/data/mnt/sd_0"), display: func(s screen) error {
+			im, err := paint.render(s)
+			if err != nil {
+				return err
+			}
+			return f.paint(pixels, im)
+		}}
 	return p.run(ctx)
 }

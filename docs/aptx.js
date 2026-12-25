@@ -225,6 +225,12 @@ window.SongFrogAptx=(()=>{
       }
       clearTimeout(timer);
       stream: while(!closed&&(!count||received<count)){
+        // An interrupted stream must not wake the encoder while paused.
+        // Recheck after Play in case the user immediately paused again.
+        if(!reader && retries && audio.paused && !audio.ended){
+          await wait(audio,'play');
+          continue;
+        }
         let value;
         try{
           stage='network';

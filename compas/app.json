@@ -2,7 +2,7 @@
   "protocol": 1,
   "id": "songfrog",
   "name": "SongFrog",
-  "version": "0.2.17",
+  "version": "0.2.22",
   "icon": "frog.png",
   "exec": "songfrog",
   "boards": ["r3ii_2025"],

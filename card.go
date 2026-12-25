@@ -73,6 +73,9 @@ func selectedFolders(card *os.Root) (map[string]bool, error) {
 }
 
 func openCard(dir string) (*album, error) {
+	return openCardFor(dir, libraryOptions{})
+}
+func openCardFor(dir string, opts libraryOptions) (*album, error) {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		return nil, err
@@ -95,9 +98,9 @@ func openCard(dir string) (*album, error) {
 		if e != nil {
 			return nil, e
 		}
-		return scanLibrary(single, nil, dir)
+		return scanLibrary(single, nil, dir, opts)
 	}
-	a, err := scanAlbum(root, folders)
+	a, err := scanLibrary(root, folders, dir, opts)
 	if err == nil && len(a.files) == 0 && !folders[""] {
 		a.root.Close()
 		return nil, errFolderList

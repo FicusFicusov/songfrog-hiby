@@ -14,14 +14,21 @@ import (
 
 // Use the same panel blank and PWM nodes as CompasOS. This never invokes
 // system suspend. Remember the exact raw setting, including custom levels.
-func displayPower(f frameLayout, pixels []byte) screenPower {
+func displayPower(f frameLayout, pixels []byte, settings powerSettings) screenPower {
 	const blank = "/sys/class/graphics/fb0/blank"
 	entries, _ := filepath.Glob("/sys/class/backlight/*/brightness")
+	initiallyDark := false
 	level := ""
 	path := ""
 	if len(entries) == 1 {
 		raw, e := os.ReadFile(entries[0])
 		n, err := strconv.Atoi(strings.TrimSpace(string(raw)))
+		if e == nil && err == nil && n == 0 {
+			v, _ := os.ReadFile(filepath.Join(filepath.Dir(entries[0]), "max_brightness"))
+			limit, _ := strconv.Atoi(strings.TrimSpace(string(v)))
+			n = settings.wakeBrightness(n, limit)
+			initiallyDark = true
+		}
 		if e == nil && err == nil && n > 0 {
 			level = strconv.Itoa(n)
 			path = entries[0]
@@ -35,7 +42,7 @@ func displayPower(f frameLayout, pixels []byte) screenPower {
 		_, err := f.WriteString(value)
 		return errors.Join(err, f.Close())
 	}
-	return screenPower{
+	return screenPower{initiallyDark: initiallyDark,
 		blank: func(off bool) error {
 			if off {
 				return write(blank, "4")

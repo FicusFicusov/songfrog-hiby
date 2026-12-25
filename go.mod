@@ -12,4 +12,4 @@ require (
 	rsc.io/qr v0.2.0
 )
 
-require golang.org/x/exp v0.0.0-20190419195159-b8972e603456 // indirect
+require golang.org/x/exp v0.0.0-20250305212735-054e65f0b394 // indirect

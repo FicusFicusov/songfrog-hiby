@@ -35,9 +35,10 @@
       </label>
     </div>
     <div id="nextSteps" hidden>
-      <p>Turn on your HiBy if it’s off. Pair it with your iPhone over Bluetooth. On your iPhone, turn on cellular data and Personal Hotspot.</p>
-      <p>On your HiBy, open “More” → “External apps” → “SongFrog”. Tap “Run” if prompted. Choose your iPhone and tap “Connect”.</p>
-      <p>Use the Camera app on your iPhone to scan the QR code on your HiBy. Open the link in Safari.</p>
+      <p><strong>USB</strong> · Open <a href="https://github.com/FicusFicusov/songfrog-hiby/releases/latest">SongFrog USB</a> on your computer. Leave CompásOS open on your HiBy. Connect the cable and choose “USB Storage” or leave ADB on. Bluetooth can stay off.</p>
+      <p><strong>Bluetooth</strong> · Pair your device with your HiBy. On your HiBy, open “More” → “External apps” → “SongFrog”. Tap “Run” if prompted. If you see a list of devices, select yours.</p>
+      <p>In Bluetooth settings on your device, select the name shown on your HiBy. Open the QR link in your browser. Keep your headphones connected to the device playing the music.</p>
+      <p>On iPhone, open the link in Safari. Choose Share → Add to Home Screen. Next time, tap the SongFrog icon.</p>
       <p class="caption">If SongFrog is missing from “External apps”, run the installer again and choose the microSD card itself.</p>
     </div>
     <button class="primary" id="action">Choose microSD card</button>
@@ -52,11 +53,11 @@
     </section>
     <details><summary>What gets installed?</summary>
       <p>The package includes the app, two audio helpers, an icon, the app description and a library setting. You’ll review the destination before writing. An external app has full access to the player.</p>
-      <p>SongFrog scans visible music on this card when you launch it. Your connected iPhone can read that music. Keep the QR code private.</p>
+      <p>SongFrog scans visible music on this card when you launch it. Your connected device can read that music. Keep the QR code private.</p>
       <p>The player stores likes, listening statistics and album dates in its app data folder. No music goes to this site.</p>
     </details>
     <details><summary>How do I update over Wi-Fi?</summary>
-      <p>With SongFrog 0.2.17 or later, connect to Wi-Fi in CompásOS. Open SongFrog, tap <b>Updates</b> before connecting a phone and choose <b>Install update</b> if available. Earlier versions need the computer installer once.</p>
+      <p>With SongFrog 0.2.17 or later, connect your HiBy to Wi-Fi with internet access in CompásOS. Open SongFrog and tap <b>Updates</b> before connecting another device. Tap <b>Install update</b> if available. Reopen SongFrog and tap <b>Run</b> if prompted. Earlier versions need the computer installer once.</p>
     </details>
     <details id="notices"><summary>Open source notices</summary>
       <p>This software is based in part on the work of the Independent JPEG Group.</p>

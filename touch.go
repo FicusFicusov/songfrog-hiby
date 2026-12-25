@@ -93,17 +93,36 @@ func (s screen) buttons() []button {
 	add := func(x, y, w, h int, k key, label, icon, style string) {
 		items = append(items, button{image.Rect(x, y, x+w, y+h), k, label, icon, style})
 	}
-	if !s.exit && s.kind != applying {
+	if s.kind == manualOff {
+		add(16, 344, 288, 52, confirmOff, "Power off", "power", "")
+	}
+	if !s.exit && s.kind != applying && s.kind < manualOff {
 		add(260, 4, 52, 48, askExit, "", "close", "tool")
 	}
 	if s.updates {
 		add(174, 4, 84, 48, openUpdates, "Updates", "", "updates")
 	}
+	if s.kind == macSetup || s.kind == phoneSetup {
+		add(4, 4, 146, 48, closeSetup, "Back", "back", "back")
+	}
+	if s.kind == phoneSetup || s.showReturn {
+		add(16, 344, 288, 52, returnToCompas, "Return to CompásOS", "", "")
+	}
+	if s.hasMac() {
+		y, style := 344, "secondary"
+		if s.kind == pickPhone || (s.kind == dialing && s.action == "") {
+			y = 408
+		}
+		if s.kind == chooseOutput {
+			style = ""
+		}
+		add(16, y, 288, 52, macHelp, usbLabel, "usb", style)
+	}
 	if s.kind == updateOffer {
 		add(4, 4, 146, 48, endUpdate, "Back", "back", "back")
 	}
 	if s.kind == reconnect {
-		add(4, 4, 146, 48, backToPhones, "Phones", "back", "back")
+		add(4, 4, 146, 48, backToPhones, "Devices", "back", "back")
 	}
 	if s.kind == pickPhone {
 		if s.total > 2 {
@@ -118,7 +137,7 @@ func (s screen) buttons() []button {
 			if i == s.index%2 {
 				style = "selected"
 			}
-			add(16, 272+60*i, 288, 52, pickTop+key(i), name, "phone", style)
+			add(16, 272+60*i, 288, 52, pickTop+key(i), name, "bluetooth", style)
 		}
 	}
 	if s.action != "" {
@@ -142,8 +161,17 @@ type finger struct {
 }
 
 func (c *controller) frame() screen {
+	if c.notice != noNotice {
+		return c.noticeScreen()
+	}
 	if c.asking {
 		return exitPrompt
+	}
+	if c.phoneHelp {
+		return phoneGuide
+	}
+	if c.macHelp {
+		return macGuide
 	}
 	if c.lastStep > 0 {
 		return countdown(c.lastStep)
@@ -165,7 +193,7 @@ func (c *controller) touch(e contact, now time.Time) (key, error) {
 			return 0, nil
 		}
 		if !c.idleAt.IsZero() {
-			c.idleAt = now.Add(time.Minute)
+			c.idleAt = now.Add(c.settings.timeout())
 		}
 		f.target = s.hit(e.Point)
 		if f.target.action == 0 {
@@ -186,7 +214,7 @@ func (c *controller) touch(e contact, now time.Time) (key, error) {
 	if !keep {
 		return 0, c.draw(s)
 	}
-	// A second tap on Connect must never hit Cancel or retry a failed dial.
+	// A double tap must never activate the next screen’s action.
 	if b.action != pickTop && b.action != pickBottom && b.action != prevPage && b.action != nextPage {
 		f.last = b.box
 		f.again = now.Add(320 * time.Millisecond)

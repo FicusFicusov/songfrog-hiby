@@ -30,8 +30,8 @@ func TestLongPlayOnly(t *testing.T) {
 			}
 		}
 	}
-	if inputAction(1, 116, 1) != powerKey || inputAction(1, 116, 2) != 0 || inputAction(1, 116, 0) != 0 {
-		t.Fatal("Power should only act on a new press")
+	if inputAction(1, 116, 1) != powerDown || inputAction(1, 116, 2) != 0 || inputAction(1, 116, 0) != powerUp {
+		t.Fatal("Power needs both edges, never repeats")
 	}
 }
 
@@ -52,9 +52,9 @@ func TestScreenAndExit(t *testing.T) {
 	}
 	qr := codeScreen("http://127.0.0.1:1234/example/")
 	c.receive(qr, at(0))
-	c.tick(at(100))
+	c.tick(at(59))
 	if c.dark || len(events) != 0 {
-		t.Fatal("must wait for playback")
+		t.Fatal("must give the user time to scan")
 	}
 	c.receive(playingSignal, at(100))
 	c.tick(at(104))

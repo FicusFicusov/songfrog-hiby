@@ -6,13 +6,15 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 )
 
-// Deliver the shell and library together. One interrupted script request
-// must not leave a working-looking player with no controls or albums.
-// Split the plain response into slices so we never duplicate the catalog.
+// Both variants bundle the scripts and styles. The saved icon caches only
+// the generic UI. A fresh, validated JSON response unlocks its controls.
+// A temporary address still delivers UI and catalog in one response.
 type libraryPage struct {
 	parts      [][]byte
 	compressed []byte
@@ -20,13 +22,16 @@ type libraryPage struct {
 	size       int
 }
 
+var launchPage = sync.OnceValue(func() *libraryPage { return buildPage(nil) })
+var uiRevision = digestBytes(appManifest)[:16]
+
 func buildPage(index []byte) *libraryPage {
 	read := func(name string) []byte {
 		raw, err := frontend.ReadFile("docs/" + name)
 		if err != nil {
 			panic(err)
 		}
-		if bytes.ContainsRune(raw, '\r') {
+		if !strings.HasSuffix(name, ".png") && bytes.ContainsRune(raw, '\r') {
 			raw = bytes.ReplaceAll(raw, []byte("\r\n"), []byte("\n"))
 		}
 		return raw
@@ -37,6 +42,12 @@ func buildPage(index []byte) *libraryPage {
 	}
 	head = bytes.Replace(head, []byte(`<link rel="stylesheet" href="style.css">`),
 		bytes.Join([][]byte{[]byte("<style>"), read("style.css"), []byte("</style>")}, nil), 1)
+	if index == nil {
+		for _, file := range []string{"frog.png", "songfrog.png"} {
+			data := "data:image/png;base64," + base64.StdEncoding.EncodeToString(read(file))
+			head = bytes.ReplaceAll(head, []byte(`src="`+file+`"`), []byte(`src="`+data+`"`))
+		}
+	}
 	p := &libraryPage{policy: "; script-src"}
 	var scripts [][]byte
 	for _, name := range []string{"catalog.js", "pond.js", "player.js"} {
@@ -51,6 +62,14 @@ func buildPage(index []byte) *libraryPage {
 			decoder := bytes.Replace(read("aptx.js"), []byte("WASM_PAYLOAD"), []byte(aptxModule), 1)
 			code = bytes.Join([][]byte{decoder, code}, []byte("\n"))
 			p.policy += " 'wasm-unsafe-eval'"
+		}
+		if index == nil {
+			switch name {
+			case "catalog.js":
+				code = bytes.Replace(read("connect.js"), []byte("SONGFROG_UI_REVISION"), []byte(uiRevision), 1)
+			case "player.js":
+				code = bytes.Join([][]byte{[]byte("window.SongFrogLink.start(()=>{"), code, []byte("});")}, []byte("\n"))
+			}
 		}
 		digest := sha256.Sum256(code)
 		p.policy += " 'sha256-" + base64.StdEncoding.EncodeToString(digest[:]) + "'"
@@ -69,18 +88,43 @@ func buildPage(index []byte) *libraryPage {
 	return p
 }
 
+func (a *album) serveCatalog(w http.ResponseWriter, r *http.Request) {
+	h := w.Header()
+	h.Set("Content-Type", "application/json")
+	h.Set("X-SongFrog-UI", uiRevision)
+	h.Set("X-SongFrog-Player", url.PathEscape(a.playerName))
+	h.Set("Vary", "Accept-Encoding")
+	if acceptsGzip(r) {
+		h.Set("Content-Encoding", "gzip")
+		if r.Method == "GET" {
+			z, _ := gzip.NewWriterLevel(w, gzip.BestSpeed)
+			_, _ = z.Write(a.catalogJSON)
+			_ = z.Close()
+		}
+		return
+	}
+	h.Set("Content-Length", strconv.Itoa(len(a.catalogJSON)))
+	if r.Method == "GET" {
+		_, _ = w.Write(a.catalogJSON)
+	}
+}
+func acceptsGzip(r *http.Request) bool {
+	for _, coding := range strings.Split(r.Header.Get("Accept-Encoding"), ",") {
+		if strings.EqualFold(strings.TrimSpace(coding), "gzip") {
+			return true
+		}
+	}
+	return false
+}
 func (p *libraryPage) serve(w http.ResponseWriter, r *http.Request) {
 	header := w.Header()
 	header.Set("Content-Type", "text/html; charset=utf-8")
 	header.Set("Vary", "Accept-Encoding")
 	header.Set("Content-Security-Policy", header.Get("Content-Security-Policy")+p.policy)
 	body, size := p.parts, p.size
-	for _, coding := range strings.Split(r.Header.Get("Accept-Encoding"), ",") {
-		if strings.EqualFold(strings.TrimSpace(coding), "gzip") {
-			header.Set("Content-Encoding", "gzip")
-			body, size = [][]byte{p.compressed}, len(p.compressed)
-			break
-		}
+	if acceptsGzip(r) {
+		header.Set("Content-Encoding", "gzip")
+		body, size = [][]byte{p.compressed}, len(p.compressed)
 	}
 	header.Set("Content-Length", strconv.Itoa(size))
 	if r.Method == "GET" {

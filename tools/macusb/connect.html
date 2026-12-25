@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>SongFrog USB</title>
+  <link rel="icon" href="frog.png">
+  <link rel="stylesheet" href="style.css">
+  <style>
+    #linkHelp{display:block}
+    .linkBar span{color:var(--fog);font:var(--sub)}
+    #linkTitle{margin-bottom:10px;text-wrap:balance}
+    #guide{width:100%;text-align:center;color:var(--fog);text-wrap:balance;line-height:1.45;min-height:4.35em}
+    #guide span{display:block}
+    #linkHelp details{min-height:48px}
+    #linkHelp details.hidden{visibility:hidden;pointer-events:none}
+    #linkHelp details p{position:static;max-width:none;padding:0;text-wrap:pretty;text-align:left}
+    #linkHelp details p+p{margin-top:10px}
+    #tips{background:var(--dock);border-radius:var(--soft);padding:16px}
+    #linkCheck{min-width:192px;margin-top:20px}
+    #linkCheck[aria-busy=true]{opacity:1}
+    #linkCheck[hidden]{display:none}
+    #linkCheck:hover:enabled{filter:brightness(1.06)}
+    #linkHelp .linkGuide{padding-bottom:48px}
+    @media(min-height:700px){#linkHelp .linkGuide{margin-top:clamp(32px,12svh,156px)}}
+    @media(max-height:699px){#linkHelp .linkGuide{padding:4px 0 12px}#linkPond{max-width:260px}}
+    @media(max-width:400px){.linkBar img{width:122px;height:auto}.linkBar span{font:var(--micro);max-width:145px;text-align:right;text-wrap:balance}}
+  </style>
+  <script defer src="pond.js"></script>
+  <script defer src="usb.js"></script>
+</head>
+<body>
+  <main id="linkHelp">
+    <div class="linkBody">
+      <div class="linkBar"><img src="songfrog.png" width="152" height="26" alt="SongFrog"><span id="sourceHint">USB</span></div>
+      <section class="linkGuide" aria-labelledby="linkTitle">
+        <canvas id="linkPond" width="224" height="128" aria-hidden="true"></canvas>
+        <h1 id="linkTitle">Connect your HiBy</h1>
+        <p id="guide" role="status" aria-atomic="true">Use a USB data cable to connect your HiBy to this computer.</p>
+        <button id="linkCheck"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6.4M20 5v6h-6"/></svg><span>Check now</span></button>
+        <details>
+          <summary>Already plugged in?</summary>
+          <div id="tips">
+            <p><strong>On your HiBy,</strong> close SongFrog if it’s open. Tap ×, then press Power once to confirm.</p>
+            <p><strong>Using USB Storage?</strong> Look for the HiBy drive in <span data-files>your file manager</span>. If it’s missing, try another data cable or port.</p>
+            <p><strong>Using ADB?</strong> The drive won’t appear in <span data-files>your file manager</span>. Disconnect any other USB devices that use ADB.</p>
+          </div>
+        </details>
+        <noscript>Turn on JavaScript to open your library.</noscript>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

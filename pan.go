@@ -20,7 +20,8 @@ import (
 	"github.com/soypat/lneto/x/xnet"
 )
 
-// The player is a PAN user. It opens one L2CAP channel to the phone's NAP.
+// CompásOS accepts the selected phone on one protected BNEP channel.
+// The command-line client can still use a phone-provided network.
 // The virtual IP stack owns only that channel, never a machine-wide interface.
 const (
 	bnepMTU = 1691
@@ -33,6 +34,10 @@ type panLink struct {
 	local, phone mac
 	tx           sync.Mutex
 	home         *bookmark
+	playerName   string
+	incoming     bool // HiBy hosts the local network
+	negotiated   bool // accepted outgoing request to a PAN user
+	profile      io.Closer
 }
 
 func (l *panLink) send(p []byte) error {
@@ -47,7 +52,11 @@ func (l *panLink) send(p []byte) error {
 
 func (l *panLink) setup() error {
 	// BNEP SETUP_CONNECTION_REQUEST, 16-bit NAP and PANU service IDs.
-	if err := l.send([]byte{1, 1, 2, 0x11, 0x16, 0x11, 0x15}); err != nil {
+	return l.requestRoles(0x16, 0x15)
+}
+
+func (l *panLink) requestRoles(dest, source byte) error {
+	if err := l.send([]byte{1, 1, 2, 0x11, dest, 0x11, source}); err != nil {
 		return err
 	}
 	var b [bnepMTU]byte
@@ -225,7 +234,16 @@ func (l *sessionListener) Close() error {
 }
 
 func (l *panLink) transport(ctx context.Context, ready func(net.Listener, netip.Addr, time.Duration) error) error {
+	return l.serveLink(ctx, func(_ context.Context, ln net.Listener, peer netip.Addr, lease time.Duration) error {
+		return ready(ln, peer, lease)
+	})
+}
+
+func (l *panLink) serveLink(ctx context.Context, ready func(context.Context, net.Listener, netip.Addr, time.Duration) error) error {
 	ctx, cancel := context.WithCancel(ctx)
+	if l.profile != nil {
+		defer l.profile.Close()
+	}
 	// A canceled DHCP lookup can finish late. Fence off its callback and
 	// drain the previous HTTP server before letting the panel retry.
 	var serving sync.Mutex
@@ -236,7 +254,18 @@ func (l *panLink) transport(ctx context.Context, ready func(net.Listener, netip.
 		serving.Unlock()
 	}()
 	setup := make(chan error, 1)
-	go func() { setup <- l.setup() }()
+	if l.incoming && l.home == nil {
+		return errBookmark
+	}
+	go func() {
+		if l.negotiated && l.incoming {
+			setup <- nil
+		} else if l.incoming {
+			setup <- l.acceptRole()
+		} else {
+			setup <- l.setup()
+		}
+	}()
 	select {
 	case err := <-setup:
 		if err != nil {
@@ -248,52 +277,50 @@ func (l *panLink) transport(ctx context.Context, ready func(net.Listener, netip.
 		return errors.New("PAN setup timed out")
 	}
 	var stack xnet.StackAsync
-	err := stack.Reset(xnet.StackConfig{
+	cfg := xnet.StackConfig{
 		Hostname: "songfrog-1", RandSeed: time.Now().UnixNano() | 1, Entropy: rand.Read, HardwareAddress: l.local, MTU: 1500,
 		MaxActiveTCPPorts: 1, MaxActiveUDPPorts: 2, PassivePeers: 2, AcceptIPv4Broadcast: true, AcceptMulticast: l.home != nil,
-	})
+	}
+	if l.incoming {
+		cfg.StaticAddress4 = host4
+	}
+	err := stack.Reset(cfg)
 	if err != nil {
 		return err
 	}
 
 	events := make(chan error, 3)
-	go func() { events <- l.recv(&stack) }()
+	var configured chan struct{}
+	if l.incoming {
+		stack.SetGatewayHardwareAddr(l.phone)
+		if err = l.home.announce(&stack, host4); err != nil {
+			return err
+		}
+		configured = make(chan struct{})
+		go func() { events <- l.receivePhone(&stack, configured) }()
+	} else {
+		go func() { events <- l.recv(&stack) }()
+	}
 	go func() { events <- l.transmit(ctx, &stack) }()
 	go func() {
-		// Allow the iPhone to bring up the new network before the first discovery.
-		select {
-		case <-ctx.Done():
-			return
-		case <-time.After(400 * time.Millisecond):
-		}
-		var request [4]byte
-		if l.home != nil {
-			request = l.home.requested
-		}
-		res, err := stack.StackBlocking(backoff).DoDHCPv4(request, 14*time.Second)
-		if err != nil {
-			events <- fmt.Errorf("Bluetooth DHCP: %w", err)
-			return
-		}
-		if err = stack.AssimilateDHCPResults(res); err != nil {
-			events <- err
-			return
-		}
-		stack.SetGatewayHardwareAddr(l.phone)
-		addr := netip.AddrFrom4(res.AssignedAddr4)
-		if !addr.IsPrivate() || !res.Router.IsPrivate() {
-			events <- errors.New("expected a private PAN lease")
-			return
+		addr, phone := netip.AddrFrom4(host4), netip.AddrFrom4(peer4)
+		var lease time.Duration // direct leases renew in place
+		if !l.incoming {
+			var e error
+			addr, phone, lease, e = l.requestLease(ctx, &stack)
+			if e != nil {
+				events <- e
+				return
+			}
 		}
 		serving.Lock()
 		defer serving.Unlock()
 		if ctx.Err() != nil {
 			return
 		}
-		if l.home != nil {
-			l.home.rememberIP(res.AssignedAddr4)
-			// The direct QR address remains usable without multicast.
-			_ = l.home.announce(&stack, res.AssignedAddr4)
+		if !l.incoming && l.home != nil {
+			l.home.rememberIP(addr.As4())
+			_ = l.home.announce(&stack, addr.As4())
 		}
 		socket, err := sockets(&stack, 8192).SocketNetip(ctx, "tcp4", syscall.AF_INET, 1, netip.AddrPortFrom(addr, port), netip.AddrPort{})
 		if err != nil {
@@ -308,11 +335,20 @@ func (l *panLink) transport(ctx context.Context, ready func(net.Listener, netip.
 		closeOnExit := context.AfterFunc(ctx, func() { ln.Close() })
 		defer closeOnExit()
 		defer ln.Close()
-		lease := time.Duration(res.TLease) * time.Second
-		if lease == 0 {
-			lease = 10 * time.Minute
+		if l.incoming {
+			select {
+			case <-ctx.Done():
+				return
+			case <-configured:
+			case <-time.After(20 * time.Second):
+				events <- errors.New("phone did not configure the local link")
+				return
+			}
+			if ctx.Err() != nil {
+				return
+			}
 		}
-		events <- ready(ln, res.Router, lease)
+		events <- ready(ctx, ln, phone, lease)
 	}()
 	select {
 	case <-ctx.Done():
@@ -320,4 +356,34 @@ func (l *panLink) transport(ctx context.Context, ready func(net.Listener, netip.
 	case err := <-events:
 		return err
 	}
+}
+
+// Only the older outbound transport obtains an address from the phone.
+func (l *panLink) requestLease(ctx context.Context, stack *xnet.StackAsync) (addr, phone netip.Addr, lease time.Duration, err error) {
+	select {
+	case <-ctx.Done():
+		return addr, phone, 0, ctx.Err()
+	case <-time.After(400 * time.Millisecond):
+	}
+	var request [4]byte
+	if l.home != nil {
+		request = l.home.requested
+	}
+	res, err := stack.StackBlocking(backoff).DoDHCPv4(request, 14*time.Second)
+	if err != nil {
+		return addr, phone, 0, fmt.Errorf("Bluetooth DHCP: %w", err)
+	}
+	if err = stack.AssimilateDHCPResults(res); err != nil {
+		return addr, phone, 0, err
+	}
+	stack.SetGatewayHardwareAddr(l.phone)
+	addr, phone = netip.AddrFrom4(res.AssignedAddr4), res.Router
+	if !addr.IsPrivate() || !phone.IsPrivate() {
+		return addr, phone, 0, errors.New("expected a private PAN lease")
+	}
+	lease = time.Duration(res.TLease) * time.Second
+	if lease == 0 {
+		lease = 10 * time.Minute
+	}
+	return addr, phone, lease, nil
 }

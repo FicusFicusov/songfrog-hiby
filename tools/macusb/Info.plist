@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key><string>SongFrog USB</string>
+  <key>CFBundleDisplayName</key><string>SongFrog USB</string>
+  <key>CFBundleExecutable</key><string>SongFrog USB</string>
+  <key>CFBundleIdentifier</key><string>io.github.ficusficusov.songfrog.usb</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+  <key>CFBundleVersion</key><string>2</string>
+  <key>CFBundleShortVersionString</key><string>1.1</string>
+  <key>CFBundleIconFile</key><string>SongFrog.icns</string>
+  <key>CFBundleURLTypes</key>
+  <array><dict>
+    <key>CFBundleURLName</key><string>io.github.ficusficusov.songfrog.usb</string>
+    <key>CFBundleURLSchemes</key><array><string>songfrog-usb</string></array>
+  </dict></array>
+  <key>LSMinimumSystemVersion</key><string>13.0</string>
+  <key>LSUIElement</key><true/>
+  <key>LSMultipleInstancesProhibited</key><true/>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>NSRemovableVolumesUsageDescription</key><string>SongFrog reads the music on your HiBy and saves likes and listening time on its card.</string>
+</dict>
+</plist>

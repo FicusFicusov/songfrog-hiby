@@ -27,14 +27,14 @@ func TestDigitizer(t *testing.T) {
 			var n int
 			for _, raw := range tc.packets {
 				kind, code, v := uint16(raw[0]), uint16(raw[1]), int32(raw[2])
-				if inputAction(kind, code, v) != 0 {
+				if k := inputAction(kind, code, v); k != 0 && k != lostKeys {
 					t.Fatal("touch also delivered a key")
 				}
 				event, ok := d.read(kind, code, v)
 				if !ok {
 					continue
 				}
-				if n >= len(tc.want) || event.phase != tc.want[n] || (event.phase != lost && chooseScreen([]pairedDevice{{name: "Phone"}}, 0).hit(event.Point).action != confirm) {
+				if n >= len(tc.want) || event.phase != tc.want[n] || (event.phase != lost && radioError.hit(event.Point).action != confirm) {
 					t.Fatalf("event %d: %+v", n, event)
 				}
 				n++
@@ -50,7 +50,7 @@ func TestTouchBoundaries(t *testing.T) {
 	phones := []pairedDevice{{name: "First"}, {name: "Second"}, {name: "Third"}}
 	picker := chooseScreen(phones, 0)
 	qr := codeScreen("http://example.test/")
-	states := []screen{picker, chooseScreen(phones, 2), reading, finding, connecting, noBT, noPhone, radioError, panError, disconnected, expired, noMusic, badFolders, tooMany, cardError, qr, countdown(24), exitPrompt}
+	states := []screen{picker, chooseScreen(phones, 2), reading, finding, connecting, macGuide, phoneGuide, noBT, noPhone, radioError, panError, disconnected, expired, noMusic, badFolders, tooMany, cardError, qr, countdown(24), exitPrompt}
 	for _, s := range states {
 		buttons := s.buttons()
 		for i, b := range buttons {
@@ -82,7 +82,7 @@ func TestTouchBoundaries(t *testing.T) {
 	var shown screen
 	c := controller{draw: func(s screen) error { shown = s; return nil }, power: screenPower{
 		blank: func(bool) error { return nil }, light: func(bool) error { return nil }, present: func() error { return nil }}}
-	c.receive(picker, now)
+	c.receive(radioError, now)
 	touch := func(phase phase, at image.Point, want key) {
 		t.Helper()
 		event, e := c.touch(contact{at, phase}, now)
@@ -98,9 +98,10 @@ func TestTouchBoundaries(t *testing.T) {
 	touch(move, art, 0)
 	touch(move, play, 0)
 	touch(up, play, 0)
-	if shown != picker {
+	if shown != radioError {
 		t.Fatal("drag did not cancel")
 	}
+	c.receive(picker, now)
 	touch(down, art, 0)
 	touch(up, row, 0)
 	touch(down, row, 0)
@@ -108,6 +109,7 @@ func TestTouchBoundaries(t *testing.T) {
 	touch(up, row, 0)
 	touch(down, row, 0)
 	touch(up, row, pickBottom)
+	c.receive(radioError, now)
 	touch(down, play, 0)
 	touch(up, play, confirm)
 	c.receive(connecting, now)
@@ -228,8 +230,6 @@ func TestPanelRecovery(t *testing.T) {
 	expect(finding.title)
 	expect("One")
 	tap(85, 352)
-	expect("Two")
-	tap(160, 438)
 	expect(connecting.title)
 	expect(radioError.title)
 	time.Sleep(350 * time.Millisecond)
@@ -269,7 +269,7 @@ func TestDisplayCopy(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	for _, s := range []screen{reading, finding, connecting, noBT, noPhone, noMusic, cardError, badFolders, tooMany, radioError, panError, disconnected, expired, exitPrompt, countdown(40), codeScreen("test")} {
+	for _, s := range []screen{reading, finding, connecting, macGuide, phoneGuide, noBT, noPhone, noMusic, cardError, badFolders, tooMany, radioError, panError, disconnected, expired, exitPrompt, countdown(40), codeScreen("test")} {
 		size := 17
 		if s.url != "" {
 			size = 16

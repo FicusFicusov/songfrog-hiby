@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"time"
 
 	"github.com/godbus/dbus/v5"
 	"golang.org/x/sys/unix"
@@ -29,21 +30,27 @@ func listDevices(ctx context.Context) ([]pairedDevice, error) {
 	return availablePhones(objects)
 }
 
-func radio(ctx context.Context, phone mac) (*panLink, error) {
+func selectedPhone(ctx context.Context, phone mac) (pairedDevice, error) {
 	devices, err := listDevices(ctx)
+	if err != nil {
+		return pairedDevice{}, err
+	}
+	for _, d := range devices {
+		if d.peer == phone {
+			return d, nil
+		}
+	}
+	return pairedDevice{}, errors.New("paired device unavailable in BlueZ")
+}
+
+func radio(ctx context.Context, phone mac) (*panLink, error) {
+	ctx, cancel := context.WithTimeout(ctx, 25*time.Second)
+	defer cancel()
+	d, err := selectedPhone(ctx, phone)
 	if err != nil {
 		return nil, err
 	}
-	var local mac
-	for _, d := range devices {
-		if d.peer == phone {
-			local = d.local
-			break
-		}
-	}
-	if local == (mac{}) {
-		return nil, errors.New("paired phone unavailable in BlueZ")
-	}
+	local := d.local
 	fd, err := unix.Socket(unix.AF_BLUETOOTH, unix.SOCK_SEQPACKET|unix.SOCK_CLOEXEC|unix.SOCK_NONBLOCK, unix.BTPROTO_L2CAP)
 	if err != nil {
 		return nil, err
@@ -99,24 +106,10 @@ func radio(ctx context.Context, phone mac) (*panLink, error) {
 	if err != nil || level < 2 {
 		return nil, errors.New("no protected Bluetooth link")
 	}
-	file := os.NewFile(uintptr(fd), "iPhone-PAN")
+	file := os.NewFile(uintptr(fd), "SongFrog-PAN")
 	if file == nil {
 		return nil, errors.New("L2CAP descriptor unavailable")
 	}
 	opened = true
 	return &panLink{wire: file, local: local, phone: phone}, nil
-}
-
-func main() {
-	if os.Getenv("COMPAS_APP_PROTOCOL") != "" {
-		if err := compas(); err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			os.Exit(1)
-		}
-		return
-	}
-	if err := startPlayer(radio); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
-	}
 }

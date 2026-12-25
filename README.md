@@ -14,12 +14,12 @@ SongFrog runs on a **HiBy R3 II 2025 with CompásOS 1.6.5**. The player acts as 
 
 **Use your music** with the [installation guide](compas/TEST.md). The desktop installer writes the app to its own folder on a microSD card. It keeps existing songs, folder selections and likes in place. The player must already have **More → External apps**. No firmware image is included.
 
-1. Connect your AirPods or other headphones to your iPhone. Pair the HiBy with the phone and enable [Personal Hotspot](https://support.apple.com/en-us/guide/iphone/iph45447ca6/ios) over Bluetooth. Your carrier must support tethering.
-2. Open **More → External apps → SongFrog** on the HiBy. Tap **Run** if prompted. Tap your iPhone’s name, check the coral checkmark and tap **Connect**. Scan the code with Camera.
+1. Pair your HiBy with your iPhone over Bluetooth. Keep your headphones connected to the iPhone. You can stream without cellular data or Personal Hotspot.
+2. On your HiBy, open **More → External apps → SongFrog**. Tap **Run** if prompted. If you see a list of devices, select yours. If SongFrog is waiting for your phone, open **Settings → Bluetooth** on your iPhone and tap the player name shown on the HiBy. Scan the QR code with your iPhone camera.
 3. Once the albums appear in Safari, choose **Share → Add to Home Screen**. Enable **Open as Web App** if shown. [Apple’s guide](https://support.apple.com/guide/iphone/open-as-web-app-iphea86e5236/ios) shows where to find the option.
-4. Next time, connect SongFrog on the HiBy first. Then open the frog icon on the iPhone. If the icon cannot reach the player, scan the current code. The player must stay on and connected.
+4. Next time, start SongFrog on your HiBy and tap the saved icon on your iPhone. If your HiBy isn’t connected, open **Control Center**. Expand the network controls if needed. Touch and hold **Bluetooth**, then tap the name shown on your HiBy. SongFrog checks for your library automatically. Keep SongFrog open on your HiBy while you listen.
 
-While connecting, tap **Cancel** to return to the phones. If the connection fails, tap **Try again** for the same phone or **‹ Phones** to choose another. The track keys also select a phone. Press Play/Pause briefly to connect or retry.
+SongFrog waits for the last device you used. Tap **Change device** to choose another paired device. If your iPhone shows the player as connected but you see no QR code, follow the [connection steps](compas/TEST.md#if-something-goes-wrong).
 
 **[Try in browser](https://ficusficusov.github.io/songfrog-hiby/demo/)**
 
@@ -27,9 +27,15 @@ You can play nine tracks across seven sample albums without a HiBy. If you’ve 
 
 Drag the record sleeves to browse. Tap the center cover to see the songs. Open the mini player to watch the frog spin with the record. Drag to hold a view, or tap **Album cover** to see the full artwork. Pause or enable Reduce Motion to stop the spin.
 
+## Listen on a computer over USB
+
+Download [SongFrog USB](https://github.com/FicusFicusov/songfrog-hiby/releases/latest) for [macOS](tools/macusb/README.md) or try the [Windows and Linux builds](tools/desktop/README.md). Leave CompásOS open on your HiBy, connect the USB data cable and choose **USB Storage** or leave ADB on. Your library opens in your browser. Bluetooth can stay off. The computer plays the original files. Likes and listening time stay on the card.
+
+Bluetooth streaming uses a local Bluetooth network (PAN). We’ve tested this with an iPhone. Other devices need to join that network and play the stream in a compatible browser. Pairing alone doesn’t confirm support.
+
 ## Update over Wi-Fi
 
-From SongFrog 0.2.17 onward, connect your HiBy to Wi-Fi in CompásOS. Open SongFrog, tap **Updates** before connecting to a phone and select **Install update** when offered. Reopen the app after installation and tap **Run** if prompted. Earlier releases need one [computer install](compas/TEST.md). Wi-Fi is only needed for this update method. Music still streams over Bluetooth.
+From SongFrog 0.2.17 onward, connect your HiBy to Wi-Fi with internet access in CompásOS. Open SongFrog, tap **Updates** before connecting another device and select **Install update** when offered. Reopen the app after installation and tap **Run** if prompted. Earlier releases need one [computer install](compas/TEST.md). Wi-Fi is only needed for this update method. Music still streams over Bluetooth.
 
 ## Find a record
 
@@ -56,6 +62,7 @@ The HiBy saves daily totals by song in monthly files in the app data folder on t
 ## What happens while you listen
 
 - **The screen sleeps.** Five seconds after Safari starts playback, the HiBy turns off its display. Tap **Show QR code** during the countdown for another 30 seconds. A short Power press wakes the display or turns it off. To quit, tap **×** or hold Play/Pause for two seconds, then press Power at the prompt. Tap **Cancel** to stay.
+- **Turn off your HiBy.** Hold Power for about a second, then release it. Choose **Power off** or press Power again. The prompt closes after ten seconds. [Battery and idle settings](compas/TEST.md#on-the-hiby) explain when SongFrog hands control back to CompásOS.
 - **Albums stay together.** Tracks play in disc and track order. SongFrog groups guest appearances with the main artist when the album title, folder, credits and track numbers agree. Your tags stay intact. With compatible FLAC files, one encoder carries the audio across track boundaries. Large jumps start a new stream at the requested position. Seeking can take a moment.
 - **Your library updates on launch.** SongFrog reads the card and uses embedded tags and artwork when available. The first scan sets a baseline. Albums added later appear in **Added this week** for seven days. When you return to a saved tab, it checks for library and app updates. If music is playing, pause to refresh. Likes, listening history, genre and artist help select records from your own shelves.
 - **Playback has priority.** A jump beyond the buffered audio may take a few seconds while the iPhone loads more music. The browser pauses animation and cover requests while hidden. The same audio element keeps playing and exposes system controls where supported. If iOS unloads the app, open the icon and tap Play to resume from the last saved position. iOS can interrupt or stop web audio.
@@ -73,7 +80,7 @@ Open or play a record without artwork to see **Find cover**. Choose a photo or e
 
 ## Limits and checks
 
-The Bluetooth link uses the iPhone’s Personal Hotspot network. Apple documents tethering to computers. This player is an experimental client. Its local HTTP server accepts the selected phone’s network address. Keep the code and link private. SongFrog tries a local hostname and falls back to the address assigned by the phone. If the network address changes and local names are unavailable, add the new link again. Launching from the icon needs a live connection.
+The HiBy creates a local network over Bluetooth for the selected phone. It provides a private link to your library without routing internet traffic. Keep the QR code and link private. Open the saved icon once while connected so Safari can save the startup screen. If Safari clears its cache, reconnect to your HiBy before opening the icon again.
 
 A physical R3 II 2025 delivered music to an iPhone over Bluetooth while cellular browsing remained available. The streaming path has also been checked with desktop WebKit using audio from a real HiBy over USB. Tests cover seeking beyond the buffered range, switching tracks within a stream, restoring likes and recovering a saved queue. Test long listening sessions, the Home Screen icon, lock screen playback and switching networks on your iOS version before relying on them.
 
@@ -122,7 +129,7 @@ The device authenticates the update metadata with the embedded Ed25519 public ke
 | `aptx.go`, `codec/aptx.c`, `codec/encode.c`, `codec/unpack.c`, `docs/aptx.js` | Stereo aptX encoding, on-phone decoding and lossless framing for native audio playback. |
 | `stream.go`, `flow.go`, `transfer.go`, `codec/` | Continuous FLAC decoding, filtered downsampling, AAC encoding, progressive playback and [packed HLS audio](https://www.rfc-editor.org/rfc/rfc8216#section-3.4). |
 | `artversion.go`, `embed.go`, `favorites.go`, `likes.go` | Versioned artwork, verified FLAC updates and liked songs. |
-| `radio_linux.go`, `pan.go`, `dhcp.go`, `home.go` | Paired phone connection, private network, per-phone links and local name resolution. |
+| `direct_linux.go`, `profile_linux.go`, `direct.go`, `pan.go`, `home.go` | Bluetooth connection, private network, per-phone links and local name resolution. |
 | `controls.go`, `panel.go`, `display_linux.go`, `touch.go`, `buttons.go`, `screen.go` | On-screen controls, physical keys, screen power, connection, retry, countdown and exit. |
 | `licenses/`, `docs/InterTight-OFL.txt` | Third-party notices and licenses. |
 

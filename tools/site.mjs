@@ -5,7 +5,11 @@ const dir='build/site/install/release/';
 cpSync('docs','build/site',{recursive:true});
 mkdirSync(dir,{recursive:true});
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
-const manifest={version:'0.2.17',board:'r3ii_2025',files:{}};
+const app=JSON.parse(readFileSync('build/songfrog/app.json','utf8'));
+if(app.id!=='songfrog'||app.boards?.length!==1||app.boards[0]!=='r3ii_2025'||
+   !readFileSync('docs/install/install.js','utf8').includes(`manifest.version==='${app.version}'`))
+  throw Error('The installer and the device build must target the same version.');
+const manifest={version:app.version,board:app.boards[0],files:{}};
 const files={},licenses={};
 for(const name of ['stream-aptx','stream-aac','songfrog','frog.png','app.json','library-mode.txt']){
   const data=name==='library-mode.txt'?Buffer.from('all-music-v1\n'):readFileSync('build/songfrog/'+name);

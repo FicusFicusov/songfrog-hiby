@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"net"
 	"net/http"
+	"os"
 	"time"
 )
 
@@ -29,9 +31,31 @@ const (
 	openUpdates
 	installUpdate
 	endUpdate
+	powerDown
+	powerUp
+	lostKeys
+	askPower
+	confirmOff
+	returnNow
+	macHelp
+	closeSetup
+	returnToCompas
+	openPhoneHelp
 )
 
 func inputAction(kind, code uint16, value int32) key {
+	if kind == 0 && code == 3 {
+		return lostKeys
+	}
+	if kind == 1 && code == 116 {
+		switch value {
+		case 1:
+			return powerDown
+		case 0:
+			return powerUp
+		}
+		return 0
+	}
 	if kind == 1 && (code == 164 || code == 200 || code == 201 || code == 207) {
 		if value == 1 {
 			return playDown
@@ -45,8 +69,6 @@ func inputAction(kind, code uint16, value int32) key {
 		return 0
 	}
 	switch code {
-	case 116:
-		return powerKey // KEY_POWER
 	case 163, 208:
 		return next
 	case 165, 168:
@@ -57,20 +79,27 @@ func inputAction(kind, code uint16, value int32) key {
 }
 
 type panel struct {
-	update  *updater
-	power   screenPower
-	input   <-chan key
-	touches <-chan contact
-	display func(screen) error
-	phones  func(context.Context) ([]pairedDevice, error)
-	dial    func(context.Context, mac) (*panLink, error)
-	library func() (*album, error)
+	listenMac func() (net.Listener, error)
+	onLaunch  func(context.Context, pairedDevice) (*panLink, error)
+	automatic bool // accept a returning phone without waiting for touch input
+	update    *updater
+	power     screenPower
+	settings  powerSettings
+	battery   func() supply
+	powerOff  func(context.Context) error
+	activity  *userActivity
+	input     <-chan key
+	touches   <-chan contact
+	display   func(screen) error
+	phones    func(context.Context) ([]pairedDevice, error)
+	dial      func(context.Context, mac) (*panLink, error)
+	library   func() (*album, error)
 }
 
 // A failure belongs to its step. Retrying a dial never rescans the card,
 // and a failed lookup never discards an already loaded library.
 func (p panel) wait(ctx context.Context, s screen) (key, error) {
-	s.updates = p.update != nil && (s.kind == pickPhone || s.kind == normal && s.problem)
+	s.updates = p.update != nil && (s.kind == pickPhone || s.kind == chooseOutput || s.kind == normal && s.problem)
 	for {
 		if err := p.display(s); err != nil {
 			return 0, err
@@ -90,7 +119,7 @@ func (p panel) wait(ctx context.Context, s screen) (key, error) {
 	}
 }
 
-func (p panel) readMusic(ctx context.Context) (*album, error) {
+func (p panel) readMusic(ctx context.Context, onError func()) (*album, error) {
 	type result struct {
 		a     *album
 		state screen
@@ -102,7 +131,11 @@ func (p panel) readMusic(ctx context.Context) (*album, error) {
 		}
 		if loaded == nil {
 			loaded = make(chan result)
+			if !p.activity.enter() {
+				return nil, nil
+			}
 			go func(out chan result) {
+				defer p.activity.leave()
 				a, err := p.library()
 				var r result
 				switch {
@@ -142,6 +175,7 @@ func (p panel) readMusic(ctx context.Context) (*album, error) {
 			issue = r.state
 			loaded = nil
 		}
+		onError()
 		k, e := p.wait(ctx, issue)
 		if e != nil || k == quit {
 			return nil, e
@@ -210,108 +244,212 @@ func selectPhone(idx, total int, k key) int {
 	return idx
 }
 
+// The session owns its listener until all requests are drained. It can
+// negotiate a link while the card is being read. A canceled handshake
+// never waits on the scanner, even if the link drops during the scan.
+type phoneSession struct {
+	stop    context.CancelFunc
+	library chan *album
+	ready   chan string
+	done    chan struct{}
+	err     error
+}
+
+func (c *phoneSession) close() {
+	if c != nil {
+		c.stop()
+		<-c.done
+	}
+}
+
+func (p panel) prepare(parent context.Context, dir string, peer mac) *phoneSession {
+	ctx, stop := context.WithCancel(parent)
+	c := &phoneSession{stop: stop, library: make(chan *album, 1), ready: make(chan string), done: make(chan struct{})}
+	go func() {
+		defer close(c.done)
+		var music *album
+		load := func(session context.Context) *album {
+			if music == nil {
+				select {
+				case music = <-c.library:
+				case <-session.Done():
+					return nil
+				}
+			}
+			return music
+		}
+		shown := false
+		show := func(url string) error {
+			select {
+			case c.ready <- url:
+				shown = true
+				return nil
+			case <-ctx.Done():
+				return ctx.Err()
+			}
+		}
+		for {
+			c.err = playWhenReady(ctx, dir, peer, p.dial, load, show)
+			if !p.automatic || shown || ctx.Err() != nil || errors.Is(c.err, errDial) || errors.Is(c.err, errBookmark) {
+				return
+			}
+			// A transient connection can close before DHCP. Continue accepting
+			// the same phone instead of leaving the picker on an error screen.
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(350 * time.Millisecond):
+			}
+		}
+	}()
+	return c
+}
+
 func (p panel) session(ctx context.Context) error {
-	a, err := p.readMusic(ctx)
+	var phones []pairedDevice
+	var err error
+	var pending *phoneSession
+	cancelPending := func() { pending.close(); pending = nil }
+	defer cancelPending()
+	idx := 0
+	use, lost := false, false
+	if p.automatic {
+		phones, err = p.findPhones(ctx)
+		if err != nil || len(phones) == 0 {
+			return err
+		}
+		dir := os.Getenv("COMPAS_APP_DATA")
+		if saved := previousPhone(dir, phones); saved >= 0 {
+			idx, use = saved, true
+			startup := p
+			if p.onLaunch != nil {
+				first := true
+				selected := phones[idx]
+				startup.dial = func(ctx context.Context, peer mac) (*panLink, error) {
+					if first && selected.peer == peer {
+						first = false
+						return p.onLaunch(ctx, selected)
+					}
+					return p.dial(ctx, peer)
+				}
+			}
+			pending = startup.prepare(ctx, dir, phones[idx].peer)
+		}
+	}
+	a, err := p.readMusic(ctx, cancelPending)
 	if err != nil || a == nil {
 		return err
 	}
+	a.activity = p.activity
 	defer a.root.Close()
 	defer a.stopCodec()
-	phones, err := p.findPhones(ctx)
-	if err != nil || len(phones) == 0 {
-		return err
+	if len(phones) == 0 {
+		phones, err = p.findPhones(ctx)
+		if err != nil || len(phones) == 0 {
+			return err
+		}
 	}
-	idx := 0
-	s := chooseScreen(phones, idx)
 	for ctx.Err() == nil {
-		k, e := p.wait(ctx, s)
+		if !use {
+			k, e := p.wait(ctx, chooseScreen(phones, idx))
+			if e != nil || k == quit {
+				return e
+			}
+			if k == openUpdates {
+				exit, e := p.updates(ctx)
+				if exit || e != nil {
+					return e
+				}
+				continue
+			}
+			idx = selectPhone(idx, len(phones), k)
+			use = k == confirm || k == pickTop || k == pickBottom
+			if !use {
+				continue
+			}
+		}
+		waiting := phoneStandby(phones[idx], len(phones) > 1, p.update != nil, lost)
+		outcome, k, e := p.attempt(ctx, a, phones[idx], waiting, pending)
+		pending = nil
 		if e != nil || k == quit {
 			return e
 		}
-		if k == confirm {
-			outcome, err := p.attempt(ctx, a, phones[idx])
-			if err != nil {
-				return err
-			}
-			if outcome.problem {
-				s = outcome.forPhone(phones[idx].name)
-				continue
-			}
-		} else {
-			idx = selectPhone(idx, len(phones), k)
+		lost = p.automatic && outcome == disconnected
+		if lost {
+			continue
 		}
-		s = chooseScreen(phones, idx)
+		if outcome.problem {
+			k, e = p.wait(ctx, outcome.forPhone(phones[idx].name))
+			if e != nil || k == quit {
+				return e
+			}
+		}
+		if k == openUpdates && p.update != nil {
+			exit, e := p.updates(ctx)
+			if exit || e != nil {
+				return e
+			}
+			continue
+		}
+		use = k == confirm
 	}
 	return nil
 }
 
-// Return only when the old session has stopped. This also prevents a
-// late address or playback event from changing the next phone's screen.
-func (p panel) attempt(parent context.Context, a *album, d pairedDevice) (screen, error) {
-	if e := p.display(connecting.forPhone(d.name)); e != nil {
-		return screen{}, e
+func (p panel) attempt(parent context.Context, a *album, d pairedDevice, waiting screen, c *phoneSession) (screen, key, error) {
+	if c == nil {
+		c = p.prepare(parent, a.likes.dir, d.peer)
+	}
+	defer func() { c.close(); a.stopCodec(); p.activity.playback("", "disconnect") }()
+	if err := p.display(waiting); err != nil {
+		return screen{}, 0, err
 	}
 	select {
 	case <-a.listening:
 	default:
 	}
-	ctx, stop := context.WithCancel(parent)
-	ready := make(chan string)
-	end := make(chan error, 1)
-	defer func() {
-		stop()
-		if end != nil {
-			<-end
-		}
-		a.stopCodec()
-	}()
-	go func(done chan error) {
-		done <- playSession(ctx, a, d.peer, p.dial, func(url string) error {
-			select {
-			case ready <- url:
-				return nil
-			case <-ctx.Done():
-				return ctx.Err()
-			}
-		})
-	}(end)
-	deadline := time.After(60 * time.Second)
+	c.library <- a
 	live := false
 	for {
 		select {
-		case <-ctx.Done():
-			return screen{}, nil
+		case <-parent.Done():
+			return screen{}, quit, nil
 		case k := <-p.input:
-			if k == backToPhones || k == quit {
-				return screen{}, nil
+			if k == quit || !live && (k == backToPhones || k == openUpdates && waiting.updates) {
+				return screen{}, k, nil
 			}
-		case <-deadline:
-			return radioError, nil
 		case <-a.listening:
 			if live {
-				if e := p.display(playingSignal); e != nil {
-					return screen{}, e
+				signal := playingSignal
+				if !a.activity.playing() {
+					signal = screen{paused: true}
+				}
+				if err := p.display(signal); err != nil {
+					return screen{}, 0, err
 				}
 			}
-		case url := <-ready:
-			deadline = nil
+		case url := <-c.ready:
 			live = true
-			if e := p.display(codeScreen(url)); e != nil {
-				return screen{}, e
+			if err := p.display(codeScreen(url)); err != nil {
+				return screen{}, 0, err
 			}
-		case err := <-end:
-			end = nil
+			if p.automatic && a.home != nil {
+				a.home.saveSelection(a.likes.dir)
+			}
+		case <-c.done:
 			switch {
-			case ctx.Err() != nil:
-				return screen{}, nil
-			case errors.Is(err, http.ErrServerClosed):
-				return expired, nil
+			case parent.Err() != nil:
+				return screen{}, quit, nil
+			case live && p.automatic:
+				return disconnected, 0, nil
+			case errors.Is(c.err, http.ErrServerClosed):
+				return expired, 0, nil
 			case live:
-				return disconnected, nil
-			case errors.Is(err, errDial):
-				return radioError, nil
+				return disconnected, 0, nil
+			case errors.Is(c.err, errBookmark):
+				return bookmarkError, 0, nil
 			default:
-				return panError, nil
+				return radioError, 0, nil
 			}
 		}
 	}

@@ -10,6 +10,10 @@ import (
 // Keep one date per current record for sorting even after the seven-day
 // shelf expires. The original library has no known arrival dates.
 func arrivals(dir string, records []record, now time.Time) {
+	loadArrivals(dir, records, now, true)
+}
+
+func loadArrivals(dir string, records []record, now time.Time, update bool) {
 	if !filepath.IsAbs(dir) || len(records) == 0 {
 		return
 	}
@@ -42,7 +46,7 @@ func arrivals(dir string, records []record, now time.Time) {
 			records[i].Added = t
 		}
 	}
-	if !changed && !first {
+	if !update || (!changed && !first) {
 		return
 	}
 	buf, e := json.Marshal(next)

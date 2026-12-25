@@ -19,6 +19,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
+	"syscall"
 	"time"
 )
 
@@ -38,6 +40,9 @@ var (
 	errInvalidUpdate = errors.New("unverified update")
 	errUpdateStorage = errors.New("card unavailable for update")
 	errOffline       = errors.New("wi-fi unavailable")
+	errMissingUpdate = errors.New("release asset unavailable")
+	errUpdateSpace   = errors.New("not enough free space for update")
+	errUpdateBattery = errors.New("battery critically low")
 )
 
 type releaseInfo struct {
@@ -120,6 +125,9 @@ func fetchUpdate(ctx context.Context, c *http.Client, path string) (io.ReadClose
 	}
 	if res.StatusCode != http.StatusOK {
 		res.Body.Close()
+		if res.StatusCode == http.StatusNotFound {
+			return nil, errMissingUpdate
+		}
 		return nil, fmt.Errorf("release HTTP %d", res.StatusCode)
 	}
 	return res.Body, nil
@@ -154,10 +162,16 @@ func hashLocal(path string, limit int64) (string, error) {
 	}
 	return hex.EncodeToString(h.Sum(nil)), nil
 }
+func cardErrorForUpdate(err error) error {
+	if errors.Is(err, syscall.ENOSPC) || errors.Is(err, errUpdateSpace) {
+		return errUpdateSpace
+	}
+	return errUpdateStorage
+}
 func saveChecked(path string, src io.Reader, size int64, expected string) error {
 	out, e := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0755)
 	if e != nil {
-		return errUpdateStorage
+		return cardErrorForUpdate(e)
 	}
 	h := sha256.New()
 	n, e := io.Copy(io.MultiWriter(out, h), io.LimitReader(src, size+1))
@@ -167,7 +181,7 @@ func saveChecked(path string, src io.Reader, size int64, expected string) error 
 		return e
 	}
 	if syncErr != nil || closeErr != nil {
-		return errUpdateStorage
+		return cardErrorForUpdate(errors.Join(syncErr, closeErr))
 	}
 	sum := hex.EncodeToString(h.Sum(nil))
 	if n != size || expected != "" && sum != expected {
@@ -187,6 +201,8 @@ func unpackRelease(path, dir, version string) error {
 		return errInvalidUpdate
 	}
 	defer z.Close()
+	var required int64
+	files := make([]*zip.File, 0, len(updateNames))
 	for _, name := range updateNames {
 		var source *zip.File
 		for _, f := range z.File {
@@ -201,6 +217,14 @@ func unpackRelease(path, dir, version string) error {
 		if source == nil {
 			return errInvalidUpdate
 		}
+		files = append(files, source)
+		required += int64(source.UncompressedSize64)
+	}
+	if e := checkUpdateSpace(dir, required, len(files)); e != nil {
+		return e
+	}
+	for i, source := range files {
+		name := updateNames[i]
 		in, e := source.Open()
 		if e != nil {
 			return errInvalidUpdate
@@ -217,16 +241,33 @@ func unpackRelease(path, dir, version string) error {
 	}
 	return nil
 }
+
+type updateReader struct {
+	io.Reader
+	count *atomic.Int64
+}
+
+func (r updateReader) Read(buf []byte) (int, error) {
+	n, e := r.Reader.Read(buf)
+	r.count.Add(int64(n))
+	return n, e
+}
 func stageRelease(ctx context.Context, c *http.Client, r releaseInfo, dir string) error {
+	return stageDownload(ctx, c, r, dir, new(atomic.Int64))
+}
+func stageDownload(ctx context.Context, c *http.Client, r releaseInfo, dir string, count *atomic.Int64) error {
 	if versionNumber(r.Version) <= versionNumber(appVersion(appManifest)) || appVersion(appManifest) == "" {
 		return errInvalidUpdate
+	}
+	if e := checkUpdateSpace(dir, r.Bytes, 1); e != nil {
+		return e
 	}
 	in, e := fetchUpdate(ctx, c, "download/v"+r.Version+"/"+packageName+".zip")
 	if e != nil {
 		return e
 	}
 	file := filepath.Join(dir, "download.zip")
-	e = saveChecked(file, in, r.Bytes, r.Digest)
+	e = saveChecked(file, updateReader{in, count}, r.Bytes, r.Digest)
 	in.Close()
 	if e != nil {
 		return e
@@ -237,6 +278,14 @@ func stageRelease(ctx context.Context, c *http.Client, r releaseInfo, dir string
 	return unpackRelease(file, dir, r.Version)
 }
 
+// Include filesystem block rounding and a directory entry for each file.
+// Checked writes and fsync still catch a card filling up during the copy.
+func needsUpdateSpace(available, block, bytes int64, files int) error {
+	if bytes < 1 || block < 1 || available < 0 || bytes > available || (available-bytes)/block < int64(files+1) {
+		return errUpdateSpace
+	}
+	return nil
+}
 func syncFolder(dir string) error {
 	d, e := os.Open(dir)
 	if e != nil {
@@ -289,7 +338,7 @@ func recoverUpdate(app, pending string, known map[string]string) error {
 func commitRelease(app, stage, pending string, known map[string]string, move func(string, string) error) error {
 	backup, e := os.MkdirTemp(filepath.Dir(pending), ".songfrog-backup-")
 	if e != nil {
-		return errUpdateStorage
+		return cardErrorForUpdate(e)
 	}
 	defer os.RemoveAll(backup)
 	var changes []string
@@ -317,7 +366,7 @@ func commitRelease(app, stage, pending string, known map[string]string, move fun
 			}
 			in.Close()
 			if e != nil {
-				return errUpdateStorage
+				return cardErrorForUpdate(e)
 			}
 		}
 		changes = append(changes, name)

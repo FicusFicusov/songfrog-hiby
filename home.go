@@ -21,7 +21,8 @@ import (
 
 // A bookmark belongs to one installation and one paired phone. Keep the
 // seed in private Compas app data, outside every selectable music folder.
-// A missing or unreadable data directory leaves the session temporary.
+// Direct connections require a stable address. Only the legacy command-line
+// transport allows a temporary URL when no data directory is available.
 type bookmark struct {
 	host, path, probe, direct, hint string
 	requested                       [4]byte
@@ -147,4 +148,78 @@ func (b *bookmark) landing(w http.ResponseWriter, r *http.Request) bool {
 	w.Header().Set("Content-Security-Policy", "default-src 'self'; connect-src http://"+alias+"; base-uri 'none'; frame-ancestors 'none'")
 	fmt.Fprintf(w, `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><title>SongFrog</title><link rel="stylesheet" href="style.css"><main class="opening"><img src="frog.png" width="64" height="64" alt=""><h1>SongFrog</h1><a href="./">Open your library</a></main><script src="open.js" data-host="%s" data-check="%s"></script></html>`, alias, b.probe)
 	return true
+}
+
+// Persist only an opaque installation-specific host, never the private
+// path or hardware address. Older cards may have a single DHCP hint.
+const selectedFile = "songfrog-selected-v1"
+
+func previousPhone(dir string, phones []pairedDevice) int {
+	if !filepath.IsAbs(dir) {
+		return -1
+	}
+	seed, err := os.Lstat(filepath.Join(dir, "songfrog-home-v1"))
+	if err != nil || !seed.Mode().IsRegular() || seed.Size() != 32 {
+		return -1
+	}
+	name := filepath.Join(dir, selectedFile)
+	st, err := os.Lstat(name)
+	var saved string
+	if err == nil {
+		if !st.Mode().IsRegular() || st.Size() != int64(len("songfrog-0123456789.local")) {
+			return -1
+		}
+		raw, e := os.ReadFile(name)
+		if e != nil {
+			return -1
+		}
+		saved = string(raw)
+	} else if !os.IsNotExist(err) {
+		return -1
+	}
+	selected := -1
+	for i, d := range phones {
+		b := remembered(dir, d.peer)
+		if b == nil {
+			return -1
+		}
+		if saved == b.host || (saved == "" && b.requested != [4]byte{}) {
+			if selected >= 0 {
+				return -1
+			}
+			selected = i
+		}
+	}
+	return selected
+}
+
+// A failed preference write may require choosing the phone next time,
+// but cannot invalidate the existing bookmark or interrupt playback.
+func (b *bookmark) saveSelection(dir string) {
+	if !filepath.IsAbs(dir) || b.host == "" {
+		return
+	}
+	name := filepath.Join(dir, selectedFile)
+	if st, e := os.Lstat(name); e == nil {
+		if !st.Mode().IsRegular() || st.Size() > 256 {
+			return
+		}
+		if data, err := os.ReadFile(name); err != nil || string(data) == b.host {
+			return
+		}
+	} else if !os.IsNotExist(e) {
+		return
+	}
+	tmp, e := os.CreateTemp(dir, ".selected-")
+	if e != nil {
+		return
+	}
+	defer os.Remove(tmp.Name())
+	_, e = tmp.WriteString(b.host)
+	if e == nil {
+		e = tmp.Sync()
+	}
+	if tmp.Close() == nil && e == nil {
+		_ = os.Rename(tmp.Name(), name)
+	}
 }
