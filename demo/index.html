@@ -43,6 +43,27 @@
     <noscript>Turn on JavaScript to play music.</noscript>
     <a href="">Try again</a>
   </section>
+  <dialog id="linkHelp" aria-labelledby="linkTitle" aria-describedby="linkSteps">
+    <div class="linkBody">
+      <div class="linkBar">
+        <img src="../songfrog.png" width="152" height="26" alt="SongFrog">
+        <button id="linkClose" aria-label="Close" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+      </div>
+      <div class="linkGuide">
+        <canvas id="linkPond" width="224" height="128" aria-hidden="true"></canvas>
+        <h2 id="linkTitle" tabindex="-1" aria-live="polite">Waiting for HiBy…</h2>
+        <ol id="linkSteps">
+          <li>Open SongFrog on your HiBy.</li>
+          <li>If your HiBy isn’t connected, open <strong>Control&nbsp;Center</strong>. Expand the network controls if needed. Touch and hold <strong>Bluetooth</strong>, then tap&nbsp;<strong data-device>your player</strong>.</li>
+        </ol>
+        <button id="linkCheck"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6.4M20 5v6h-6"/></svg><span>Check now</span></button>
+        <details>
+          <summary>Can’t find <span data-device>your player</span>?</summary>
+          <p>Open <strong>Settings</strong>, tap <strong>Bluetooth</strong>, then tap&nbsp;<strong data-device>your player</strong>.</p>
+        </details>
+      </div>
+    </div>
+  </dialog>
   <nav aria-label="Demo" class="site-navigation">
     <a href="../"><svg aria-hidden="true"><use href="#back"/></svg>Home</a>
     <a href="../install/">Install on HiBy</a>
@@ -52,6 +73,7 @@
     <h1><img src="../songfrog.png" width="152" height="26" alt="SongFrog"></h1>
     <span id="viewName" hidden></span>
     <span id="source"></span>
+    <button id="retryLink" hidden>Retry</button>
     <button id="saved" aria-label="Liked songs" aria-expanded="false"><svg><use href="#heart"/></svg></button>
     <button id="find" aria-label="Search" aria-expanded="false"><svg><use href="#glass"/></svg></button>
   </header>

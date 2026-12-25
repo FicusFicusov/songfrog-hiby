@@ -38,6 +38,9 @@ header:before{content:'';position:absolute;inset:calc(-30px - env(safe-area-inse
 h1{margin-right:auto;line-height:1}
 h1 img{width:clamp(114px,34vw,148px);height:auto;image-rendering:pixelated;display:block}
 #source{font:var(--micro);color:var(--fog);display:flex;align-items:center;gap:5px;margin-right:6px}
+#retryLink{font:var(--micro);color:var(--accent);flex-shrink:0;margin-right:6px}
+#source.live{min-width:80px;white-space:nowrap;font-variant-numeric:tabular-nums}
+#source.low{color:var(--accent)}
 #source.live:before{content:'';background:var(--connected);width:6px;height:6px;border-radius:50%}
 #home,#shelf,#deck,.now{min-width:0}
 /* The catalog label sits with its covers. Keep the fade inside the
@@ -61,8 +64,8 @@ h1 img{width:clamp(114px,34vw,148px);height:auto;image-rendering:pixelated;displ
 #albumArtist,#artist{font:var(--body);color:var(--fog);margin-top:4px;min-height:21px;overflow-wrap:anywhere}
 #albumPosition{margin:0;color:var(--fog);font:var(--micro);font-variant-numeric:tabular-nums}
 #actions{justify-content:center;gap:12px;margin-top:24px}
-#albumPlay,#mix{height:50px;display:flex;justify-content:center;gap:8px;font:var(--title);border-radius:30px}
-#albumPlay{background:var(--accent);color:var(--night);padding:0 32px;min-width:166px}
+#albumPlay,#mix,#linkCheck{height:50px;display:flex;justify-content:center;gap:8px;font:var(--title);border-radius:30px}
+#albumPlay,#linkCheck{background:var(--accent);color:var(--night);padding:0 32px;min-width:166px}
 #albumPlay svg{width:20px}
 #mix{width:50px;background:var(--rim)}
 #shelf{margin-top:23px}
@@ -110,7 +113,7 @@ h1 img{width:clamp(114px,34vw,148px);height:auto;image-rendering:pixelated;displ
 .trackInfo{display:flex;align-items:center;justify-content:space-between;text-align:left;gap:12px}
 #star svg{width:26px;height:26px}
 #play,#albumPlay{box-shadow:inset 0 1px 1px #ffffff60}
-#play:active,#albumPlay:active{background:color-mix(in srgb,var(--accent) 88%,var(--night))}
+#play:active,#albumPlay:active,#linkCheck:active{background:color-mix(in srgb,var(--accent) 88%,var(--night))}
 .sleeve{position:relative;border-radius:16px;overflow:hidden}
 #pond{display:block;image-rendering:pixelated;width:100%;touch-action:pan-y pinch-zoom}
 #turn{position:absolute;right:8px;top:8px;background:#0c0e14da;border-radius:50%;font:var(--micro);font-weight:750;padding:4px}
@@ -149,7 +152,7 @@ body.detail #flow{cursor:default;--size:min(47vw,205px);--edge:20px}
 
 @media(hover:hover){button:hover:enabled{opacity:.85}.tile:hover:enabled{opacity:1}.tile:hover .jacket{transform:translateY(-3px)}}
 @media(max-height:700px){#shelf{margin-top:12px}.modes{margin:4px 0}.seek{margin:7px 0}}
-@media(max-width:350px){#source{display:none}#smallArt{width:38px}#quickNext{display:none}#flow{--size:39vw}}
+@media(max-width:350px){h1 img{width:clamp(92px,31vw,108px)}#source{display:none}#source.live{display:flex;font-size:12px;min-width:72px;gap:3px;margin-right:2px}#smallArt{width:38px}#quickNext{display:none}#flow{--size:39vw}}
 @media(min-width:760px){
  body{max-width:1120px;--side:36px;--size:clamp(155px,22vw,255px);padding-top:22px}
  body.front main,body.detail main{display:grid;grid-template-columns:minmax(0,1.42fr) minmax(0,1fr);gap:44px;margin-top:40px}
@@ -313,3 +316,48 @@ html[data-starting]{overflow:hidden}
   .artistView #shelf,.artistView #feed{grid-column:2}
   .artistView #profile{padding-top:0}
 }
+
+
+/* The same directions are available on launch and from Retry in the library. */
+#linkHelp{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;border:0;margin:0;padding:0;color:var(--ink);background:radial-gradient(ellipse 90% 60% at 50% 24%,#39274799,transparent),var(--night);overscroll-behavior:contain;overflow:auto}
+#linkHelp::backdrop{background:var(--night)}
+.linkBody{max-width:600px;min-height:100%;margin:auto;display:flex;flex-direction:column;padding:calc(8px + env(safe-area-inset-top)) max(var(--side),env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(var(--side),env(safe-area-inset-left))}
+.linkBar{display:flex;height:54px;align-items:center;justify-content:space-between}
+.linkBar img,#linkPond{image-rendering:pixelated}
+.linkGuide{display:flex;flex-direction:column;align-items:center;margin:auto;width:min(100%,360px);padding:18px 0 0;overflow-wrap:anywhere}
+#linkPond{width:100%;height:auto;aspect-ratio:7/4;border-radius:var(--soft);background:var(--dock)}
+#linkTitle{outline:none;margin:24px 0 18px;font:var(--display);letter-spacing:-.033em;text-align:center}
+#linkSteps{list-style:none;padding:0;margin:0;width:100%;counter-reset:step;color:var(--fog);line-height:1.42}
+#linkSteps li{position:relative;padding-left:36px;counter-increment:step}
+#linkSteps li+li{margin-top:14px}
+#linkSteps li:before{content:counter(step);display:grid;place-items:center;position:absolute;left:0;top:-1px;width:24px;height:24px;background:#ffffff12;border-radius:50%;font:var(--sub);font-weight:650;color:var(--ink)}
+#linkHelp strong{color:var(--ink);font-weight:650}
+#linkCheck{margin:26px 0 5px;min-width:180px}
+#linkCheck svg{width:20px}
+#linkCheck[aria-busy=true] svg{animation:linkCheck .9s linear infinite}
+@keyframes linkCheck{to{transform:rotate(360deg)}}
+#linkHelp details{width:100%;min-height:88px;text-align:center;color:var(--fog);font:var(--sub)}
+#linkHelp summary{cursor:pointer;list-style:none;color:var(--accent);font:var(--title);padding:12px 0;min-height:44px}
+#linkHelp summary::-webkit-details-marker{display:none}
+#linkHelp summary:after{display:inline-block;content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.75px 1.75px 0;margin:0 3px 4px 10px;transform:rotate(45deg)}
+#linkHelp details[open] summary:after{transform:rotate(225deg);margin-bottom:1px}
+#linkHelp details p{max-width:32ch;margin:auto;text-wrap:balance}
+@media(max-height:690px){
+ .linkGuide{padding:8px 0 0}
+ #linkHelp details{min-height:44px}
+ #linkHelp details p{position:absolute;left:0;right:0;padding:0 16px calc(16px + env(safe-area-inset-bottom))}
+ #linkPond{width:min(100%,41svh)}
+ #linkTitle{outline:none;margin:16px 0}
+ #linkCheck{margin-top:20px}
+}
+@media(max-height:440px){#linkPond{display:none}.linkGuide{width:min(100%,450px)}}
+@media(prefers-reduced-motion:reduce){#linkCheck[aria-busy=true] svg{animation:none}}
+
+/* USB status opens the same connection sheet as the phone link. */
+button#source.live{color:var(--accent);justify-content:center;padding:0 8px}
+button#source.live:hover{background:var(--rim)}
+button#source.live:after{content:"";width:12px;height:11px;background:currentColor;clip-path:polygon(50% 0,100% 65%,0 65%,50% 0,0 82%,100% 82%,100% 100%,0 100%,0 82%)}
+#linkHelp.usb #linkTitle{margin-bottom:10px;text-wrap:balance}
+#linkHelp.usb #linkSteps{text-align:center;text-wrap:balance;line-height:1.45;min-height:3em}
+#linkHelp.usb .linkGuide{padding-bottom:88px}
+#linkHelp.usb #linkCheck{min-width:192px}
